@@ -2,7 +2,7 @@
 
 Turn the USDC, USDT and SOL paid to your Solana wallet into an income statement in your own currency that a landlord or lender can check by scanning one code.
 
-People paid in stablecoins are still asked for proof of income in naira, pesos or rupees, and the spreadsheets they make can't be checked. Docket values each payment at the hour it arrived using CoinGecko prices. The wallet signs the statement and a Solana memo anchors it, and the PDF carries a QR code. Whoever scans it sees every payment re-checked live against Solana and CoinGecko, and an edited copy fails on the exact line.
+People paid in stablecoins are still asked for proof of income in naira, pesos or rupees, and the spreadsheets they make can't be checked. Docket values each payment at the hour it arrived using CoinGecko prices. The wallet signs the statement and a Solana memo anchors it, and the PDF carries a QR code. Whoever scans it sees every payment re-checked live against Solana and CoinGecko, and an edited amount in a copy is flagged on its line.
 
 **Built for** Long Tail — Consumer Apps with CoinGecko Data (Superteam Earn), Consumer Apps · **Try it:** https://docket-gold-chi.vercel.app · **Video:** (pending)
 
@@ -20,14 +20,14 @@ Everything below runs on real data: there's no mock or demo mode.
 
 | Part | Status | Proof |
 |---|---|---|
-| Connect a Solana wallet (e.g. Phantom) | Works | `components/ConnectWallet.tsx` |
+| Connect a wallet (e.g. Phantom) | Works | `components/ConnectWallet.tsx` |
 | Incoming USDC/USDT (CoinGecko) and SOL (Solana RPC) per period, with a coverage line | Works | `lib/server/receipts.ts`, `lib/server/solana.ts` |
 | Pick and label receipts; monthly subtotals; payday wall | Works | `app/receipts/page.tsx`, `lib/client/selection.ts` |
 | Value each receipt at its hour in USD, EUR, GBP, NGN, ARS, PHP or INR | Works | `lib/server/valuation.ts`, `tests/valuation.test.ts` (a recorded CoinGecko response) |
 | Payer check: recipients paid in 90 days, payments to you, "you sent funds to this payer" warning | Works | `lib/server/payers.ts`, `components/PayerCard.tsx` |
 | Issue: canonical JSON → SHA-256 → wallet signature → devnet memo `docket:v1:{hash}` → stored | Works | `lib/statement.ts`, `lib/client/issue.ts`, `lib/server/issue.ts`, `tests/issue.test.ts` |
 | PDF with QR, every line and the fingerprint | Works | `lib/pdf.ts`, `tests/pdf-compare.test.ts` |
-| Verify page: everything recomputed live | Works | `lib/server/verify.ts`, `app/api/verify/[id]/route.ts`, `tests/verify.test.ts` |
+| Verify page: hash, signature, memo, receipts, prices and totals recomputed live | Works | `lib/server/verify.ts`, `app/api/verify/[id]/route.ts`, `tests/verify.test.ts` |
 | Compare a copy, line by line, in the browser | Works | `lib/compare.ts`, `lib/client/read-pdf.ts`, `tests/pdf-compare.test.ts` |
 | Preview any address without a wallet | Works | `components/HomeActions.tsx` |
 | Anchor network | Solana **devnet** (MVP), labelled on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/H31K4UApvGEgFGvDhiNSNAqSDh1GAEBkd7qvYQkF2ACQbjSU8bDEsn4ov3QVSiqFQDuTjm974TmjmhAkdH1Sgcw?cluster=devnet) |
@@ -82,7 +82,7 @@ Comment tags: SC1–SC6 are the screens (home, receipts, review, issued, verify,
 Next.js 16 (App Router), React 19 and TypeScript · CoinGecko Pro API · `@solana/web3.js` 1.99 and `@solana/wallet-adapter-react` (Wallet Standard), SPL Memo · Vercel Blob · `pdf-lib`, `qrcode` and `pdfjs-dist` (PDFs built and read in the browser) · `tweetnacl`, `bs58` · Vitest.
 
 ## Prerequisites
-Node.js 22 (22.13+) or 24+, and npm (tested on Linux). A CoinGecko API key (Analyst plan or higher, for wallet transfers) and a Vercel Blob store. Issuing needs a wallet with a little devnet SOL ([faucet.solana.com](https://faucet.solana.com)).
+Node.js 22 (22.13+) or 24+, and npm. A CoinGecko API key (Analyst plan or higher, for wallet transfers) and a Vercel Blob store. Issuing needs a wallet with a little devnet SOL ([faucet.solana.com](https://faucet.solana.com)).
 
 ## Setup
 ```bash
@@ -91,7 +91,7 @@ cp .env.example .env   # then fill in the keys
 ```
 
 ## Environment variables
-Names only; `.env.example` says where to get each value.
+`.env.example` says where to get each.
 
 | Variable | Required | What it's for |
 |---|---|---|
@@ -105,7 +105,7 @@ Names only; `.env.example` says where to get each value.
 ```bash
 npm run dev    # http://localhost:3000
 ```
-`GET /api/health` checks CoinGecko, both Solana clusters and storage. If Node can't reach the RPC endpoint (`ETIMEDOUT`) on a network with slow IPv6, start it with `NODE_OPTIONS=--network-family-autoselection-attempt-timeout=1500 npm run dev`.
+`/api/health` checks every source. If Node can't reach the RPC endpoint (`ETIMEDOUT`) on a network with slow IPv6, start it with `NODE_OPTIONS=--network-family-autoselection-attempt-timeout=1500 npm run dev`.
 
 ## Tests
 ```bash
@@ -113,7 +113,7 @@ npm test            # 39 unit tests
 npm run typecheck
 npm run build
 ```
-They cover the canonical hash, signatures, price selection on a recorded CoinGecko response, the verify verdicts, and a PDF built, read back and compared, including an edited copy. They also cover the RPC fallback and the rate-limit retries.
+They cover the hash, signatures, pricing on a recorded CoinGecko response, verify verdicts, a PDF built, read back and compared, the RPC fallback and rate-limit retries.
 
 ## Demo
 **Golden path:** connect a wallet → tick the receipts that are income → review, confirm the privacy notice, sign and approve the devnet memo → download the PDF and scan its QR: **Verified** → edit one amount in a PDF editor and upload it under **Compare your copy**: that line is flagged.
@@ -125,9 +125,11 @@ They cover the canonical hash, signatures, price selection on a recorded CoinGec
 - **Token history:** CoinGecko's Solana wallet transfers start on 13 Oct 2026, so USDC/USDT receipts before then don't appear. The receipts screen says so in amber.
 - **SOL history:** SOL receipts come from the wallet's last 300 transactions. Very busy wallets show only their most recent token receipts, and the coverage line names the earliest date listed.
 - **Recipient count:** "other wallets paid" counts USDC/USDT transfers only, because CoinGecko's transfers leave out native SOL. The count stops at 5 pages, shown with a "+".
-- **Sample statement:** it's small and real: 7 SOL payments worth $85.79, from one wallet.
-- **Statements can't be revoked.** An issued statement's wallet address and receipts are public, and the privacy notice says so before issuing.
-- **Second currency column:** a second currency column on one statement is not built.
+- **Compare a copy** checks each line's value and the total, not its date, payer or crypto amount. The PDF prints payer checks as issued; the verify page recomputes them.
+- **Spam:** tiny "dust" transfers are listed like any receipt; untick them before issuing.
+- **Sample statement:** small and real: 7 SOL payments, $85.79.
+- **Statements can't be revoked,** and their wallet and receipts are public (the privacy notice says so).
+- **Not built:** a second currency column.
 - **Untested wallet states:** a refresh after signing, a disconnect mid-issue and a wallet with no devnet SOL are handled in code but untested in a browser, as each needs a wallet.
 
 ## Credits and licenses
