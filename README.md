@@ -9,14 +9,15 @@ A landlord can also ask first: they set a monthly minimum and a period, send a l
 **Built for** Long Tail — Consumer Apps with CoinGecko Data (Superteam Earn), Consumer Apps · **Try it:** https://docket-gold-chi.vercel.app · **Video:** (pending)
 
 **Try this, no wallet needed:**
-1. Open the [sample statement](https://docket-gold-chi.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a). Every check runs live and ends in **Verified**. Below the checks, Docket's spam check names receipts #4–#7 as dust (the sample was issued before that check existed). Tap **GBP** or **EUR** to see every line re-priced at its own hour; **Back to USD** returns the signed figures.
-2. Edit any amount in [its PDF](docs/samples/sample-statement.pdf) and upload it under **Compare your copy**: that line is flagged with both values. [This copy](docs/samples/sample-statement-edited.pdf) has receipt #1 raised from $85.20 to $185.20.
+1. Open the [sample statement](https://docket-gold-chi.vercel.app/v/b000f9e79c727b78d5e8ee5b21b4b0dd59880bb022d5ffa19b6a29f8e07b1496): AR$4,404.61 that answers the request ["Loan application"](https://docket-gold-chi.vercel.app/ask/Y5VhexwYeqUJYAhbdwm6YH) (at least AR$3,000 a month over the last 30 days). Every check runs live and ends in **Verified**, including "Answers the request"; the bars show it meets the minimum. Tap **USD** or **GBP** to see the line re-priced at its own hour; **Back to ARS** returns the signed figures.
+2. Edit any amount in [its PDF](docs/samples/sample-statement.pdf) and upload it under **Compare your copy**: that line is flagged with both values. [This copy](docs/samples/sample-statement-edited.pdf) has receipt #1 raised from AR$4,404.61 to AR$14,404.61.
 3. On the home page, paste any Solana address under **Preview** to see its receipts valued in your currency, with spam transfers set aside. A preview is never issued.
 4. Open [/ask](https://docket-gold-chi.vercel.app/ask), create a request (for example at least ₦400,000 a month over the last 60 days) and open the link it gives you. Preview any address there: the receipts screen shows the request and whether the ticked income meets it.
+5. The home page's **See a sample statement** opens an [earlier statement](https://docket-gold-chi.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a) ($85.79, 7 SOL payments, issued before the spam check): there the spam check names receipts #4–#7 as dust, and the verdict is still **Verified**.
 
 | Verify (phone) | Compare a copy | Receipts | Income request |
 |---|---|---|---|
-| ![Verified statement, shown in GBP](docs/screenshots/verify.png) | ![Edited copy caught](docs/screenshots/compare.png) | ![Receipts, spam set aside, payer checks](docs/screenshots/receipts.png) | ![A reader's request with its link and QR](docs/screenshots/request.png) |
+| ![Verified statement that meets its request](docs/screenshots/verify.png) | ![Edited copy caught](docs/screenshots/compare.png) | ![Receipts, spam set aside, payer checks](docs/screenshots/receipts.png) | ![A reader's request, answered](docs/screenshots/request.png) |
 
 ## What works
 Everything below runs on real data: there's no mock or demo mode.
@@ -34,9 +35,9 @@ Everything below runs on real data: there's no mock or demo mode.
 | Verify page: hash, signature, memo, receipts, prices and totals recomputed live | Works | `lib/server/verify.ts`, `app/api/verify/[id]/route.ts`, `tests/verify.test.ts` |
 | Compare a copy, line by line, in the browser | Works | `lib/compare.ts`, `lib/client/read-pdf.ts`, `tests/pdf-compare.test.ts` |
 | Preview any address without a wallet | Works | `components/HomeActions.tsx` |
-| Income requests: a reader sets a monthly minimum and a period and gets a link; the statement carries the request, and the verify page and PDF say whether it meets it | Works up to issuing; answering from a wallet is unit-tested only (see Known limitations) | `lib/request.ts`, `lib/server/requests.ts`, `app/ask/`, `app/r/[id]/page.tsx`, `components/RequirementPanel.tsx`, `tests/request.test.ts` |
+| Income requests: a reader sets a monthly minimum and a period and gets a link; the statement carries the request, and the verify page and PDF say whether it meets it | Works: the sample answers a real request, and the request's page shows it answered | `lib/request.ts`, `lib/server/requests.ts`, `app/ask/`, `app/r/[id]/page.tsx`, `components/RequirementPanel.tsx`, `tests/request.test.ts` |
 | Currency switch on the verify page: every line re-priced at its own hour in another currency | Works | `app/v/[id]/page.tsx`, `lib/lens.ts`, `tests/lens.test.ts` |
-| Anchor network | Solana **devnet** (MVP), labelled on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/H31K4UApvGEgFGvDhiNSNAqSDh1GAEBkd7qvYQkF2ACQbjSU8bDEsn4ov3QVSiqFQDuTjm974TmjmhAkdH1Sgcw?cluster=devnet) |
+| Anchor network | Solana **devnet** (MVP), labelled on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/4gk8C88qSadueCDW5gYZWSuL9uYJphmskFhEcRtKBSU4dviQ14o3woPM6DwUcdTDX2x3uC1BshSx741PHjFdoCHh?cluster=devnet) |
 
 ## Known limitations
 - **Anchor network:** memos are anchored on Solana **devnet**, not mainnet.
@@ -45,9 +46,9 @@ Everything below runs on real data: there's no mock or demo mode.
 - **Recipient count:** "other wallets paid" counts USDC/USDT only (CoinGecko's transfers leave out native SOL) and stops at 5 pages, shown with a "+".
 - **Compare a copy** checks each line's value and the total, not its date, payer or crypto amount. The PDF prints payer checks as issued; the verify page recomputes them.
 - **Spam check:** the lookalike rule compares the first and last 4 characters against addresses the wallet knows (itself, those it paid in 180 days, other payers); other imitations aren't caught. If paid addresses can't load, only dust is checked and the screen says so.
-- **Income requests:** windows are 30, 60 or 90 days ending on the issue day, so only a wallet paid in that window can answer one usefully. A request's label is visible to anyone with its link, and creating requests is anonymous with a best-effort rate limit. Answering a request from a wallet (issue → "Answered" → the result on the verify page) is covered by unit tests but hasn't been run end to end in a browser yet.
+- **Income requests:** windows are 30, 60 or 90 days ending on the issue day, so only a wallet paid in that window can answer one usefully. A request's label is visible to anyone with its link, and creating requests is anonymous with a best-effort rate limit. A statement that falls short of a request has been checked in unit tests and on the earner's screen, not yet issued live.
 - **Currency switch:** a display for the reader; the signed statement keeps its one currency, and the request's result stays in the request's currency.
-- **Sample statement:** small and real: 7 SOL payments, $85.79, issued before the spam check, so 4 of its lines are dust and the verify page says so.
+- **Sample statements:** small and real. The README's sample is one 2.7 USDC payment sent to the demo wallet for this demo, answering a request created for it. The home page's earlier sample is 7 SOL payments, $85.79, issued before the spam check, so 4 of its lines are dust and the verify page says so.
 - **Statements can't be revoked,** and their wallet and receipts are public (the privacy notice says so).
 - **Untested wallet states:** a refresh after signing, a disconnect mid-issue and a wallet with no devnet SOL are handled in code but untested in a browser.
 

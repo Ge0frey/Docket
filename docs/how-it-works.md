@@ -22,7 +22,7 @@ A statement is canonical JSON (sorted keys, BigInt fixed-scale decimals). Its SH
 | `lib/` | Rules shared by browser and server: statement format, decimals, signature, PDF, compare, requests, spam check, currency switch |
 | `lib/server/` | Server-only adapters: CoinGecko, Solana RPC, Blob storage, requests, issue and verify |
 | `lib/client/` | Browser state (the draft statement), API calls, signing and anchoring |
-| `tests/` | Unit tests; `tests/fixtures/` holds one recorded CoinGecko response and the sample statement (public data) |
+| `tests/` | Unit tests; `tests/fixtures/` holds one recorded CoinGecko response and the earlier sample statement (public data), used to prove old statements hash the same |
 
 Comment tags: SC1–SC9 are the screens (home, receipts, review, issued, verify, compare, ask, request, answer). F1–F17 are features: connect, receipts, pick, valuation, payer check, issue, PDF, verify, compare, attribution, preview, sample, privacy notice, a second currency column (not built; F17 covers it for readers), spam guard, income requests, currency switch.
 
