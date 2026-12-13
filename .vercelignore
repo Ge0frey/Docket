@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+*keypair*.json
+id.json
+node_modules
+.next
+coverage

@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets: real values never committed (the template .env.example is)
+.env
+.env.*
+!.env.example
+
+# keypairs
+*keypair*.json
+id.json
+
+# platform
+.vercel/
+.DS_Store
+npm-debug.log*
