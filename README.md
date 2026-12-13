@@ -40,10 +40,11 @@ Everything below runs on real data: there's no mock or demo mode.
 | Anchor network | Solana **devnet** (MVP), labelled on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/4gk8C88qSadueCDW5gYZWSuL9uYJphmskFhEcRtKBSU4dviQ14o3woPM6DwUcdTDX2x3uC1BshSx741PHjFdoCHh?cluster=devnet) |
 
 ## Known limitations
-- **Anchor network:** memos are anchored on Solana **devnet**, not mainnet.
+- **Anchor network:** memos are anchored on Solana **devnet**, not mainnet. If devnet were reset, its memos would be gone and older statements would fail the anchor check.
 - **Token history:** CoinGecko's Solana wallet transfers start on 13 Oct 2026, so USDC/USDT receipts before then don't appear. The receipts screen says so in amber, and so does the request form when a window reaches back before that date.
 - **SOL history:** SOL receipts come from the wallet's last 300 transactions. Very busy wallets show only their most recent token receipts, and the coverage line names the earliest date listed.
-- **Recipient count:** "other wallets paid" counts USDC/USDT only (CoinGecko's transfers leave out native SOL) and stops at 5 pages, shown with a "+".
+- **Recipient count:** "other wallets paid" counts the payer's outgoing transfers of any token, SOL included, and stops at 5 pages, shown with a "+". Statements issued before 14 Dec 2026, both samples included, print it as "in USDC or USDT"; the count was always any token.
+- **Received, not earned:** a statement proves which payments reached the wallet and from whom. The payer check helps a reader judge whether that looks like income, but it can't prove the money was earned.
 - **Compare a copy** checks each line's value and the total, not its date, payer or crypto amount. The PDF prints payer checks as issued; the verify page recomputes them.
 - **Spam check:** the lookalike rule compares the first and last 4 characters against addresses the wallet knows (itself, those it paid in 180 days, other payers); other imitations aren't caught. If paid addresses can't load, only dust is checked and the screen says so.
 - **Income requests:** windows are 30, 60 or 90 days ending on the issue day, so only a wallet paid in that window can answer one usefully. A request's label is visible to anyone with its link, and creating requests is anonymous with a best-effort rate limit. A statement that falls short of a request has been checked in unit tests and on the earner's screen, not yet issued live.
@@ -71,7 +72,7 @@ All calls run on the server with `x-cg-pro-api-key` (`lib/server/coingecko.ts`):
   - the earner's outgoing transfers, for the "sent funds to this payer" check and for the spam check's list of addresses the wallet has paid (`lib/spam.ts`).
 
   Windows are at most 30 days and paged by cursor.
-- **`GET /coins/{id}/market_chart/range?interval=hourly`** for `usd-coin`, `tether` and `solana` in the chosen currency (`lib/server/valuation.ts`). A receipt uses the hourly point at or before its time, and the statement prints that timestamp. The verify page's currency switch calls the same endpoint in the reader's currency, so each line is re-priced at its own hour.
+- **`GET /coins/{id}/market_chart/range?interval=hourly`** for `usd-coin`, `tether` and `solana` in the chosen currency (`lib/server/valuation.ts`). A receipt uses the latest hourly point in the hour up to its time (failing that, the first point in the hour after), and the statement prints that timestamp. The verify page's currency switch calls the same endpoint in the reader's currency, so each line is re-priced at its own hour.
 - The verify page fetches transfers and prices again; a price that moved by up to 0.5% since issue shows "Verified with notes" with both values.
 - 429s and server errors are retried with backoff. If CoinGecko is down, the screen names it and offers Retry, and the verify page gives no verdict.
 

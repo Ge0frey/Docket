@@ -13,10 +13,11 @@ export function payerName(p: { label: string; address: string }): string {
 
 const grouped = (n: number) => n.toLocaleString("en-US");
 
-/** "paid 1,131+ other wallets in USDC or USDT in the last 90 days" */
+/** "paid 1,131+ other wallets (any token) in the last 90 days": the payer's outgoing transfers of any
+ * token, SOL included, as CoinGecko lists them. */
 export function recipientsText(n: number, capped: boolean): string {
-  if (n === 0 && !capped) return "paid no other wallets in USDC or USDT in the last 90 days (SOL payments aren't counted)";
-  return `paid ${grouped(n)}${capped ? "+" : ""} other wallet${n === 1 && !capped ? "" : "s"} in USDC or USDT in the last 90 days`;
+  if (n === 0 && !capped) return "paid no other wallets in the last 90 days";
+  return `paid ${grouped(n)}${capped ? "+" : ""} other wallet${n === 1 && !capped ? "" : "s"} (any token) in the last 90 days`;
 }
 
 /** "once", "3 times, about every 30 days", "2 times, less than a day apart" */

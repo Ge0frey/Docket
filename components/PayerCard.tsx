@@ -30,10 +30,10 @@ export function PayerFacts({ p, reader }: { p: PayerCardData; reader?: boolean }
       {p.distinctRecipients !== undefined && (
         <li>
           {p.distinctRecipients === 0 && !p.recipientsCapped ? (
-            <span>Paid <b>no other wallets</b> in USDC or USDT in the last 90 days <small className="muted">(SOL payments aren&apos;t counted)</small></span>
+            <span>Paid <b>no other wallets</b> in the last 90 days</span>
           ) : (
             <span>
-              Paid <b>{p.distinctRecipients.toLocaleString("en-US")}{p.recipientsCapped ? "+" : ""}</b> other wallet{p.distinctRecipients === 1 && !p.recipientsCapped ? "" : "s"} in USDC or USDT in the last 90 days
+              Paid <b>{p.distinctRecipients.toLocaleString("en-US")}{p.recipientsCapped ? "+" : ""}</b> other wallet{p.distinctRecipients === 1 && !p.recipientsCapped ? "" : "s"} (any token) in the last 90 days
             </span>
           )}
         </li>
