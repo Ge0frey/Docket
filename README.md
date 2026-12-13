@@ -6,14 +6,14 @@ People paid in stablecoins are still asked for proof of income in naira, pesos o
 
 A landlord can also ask first: they set a monthly minimum and a period, send a link, and the statement that comes back says whether the verified income meets it. Spam transfers are set aside before the earner picks receipts, and the reader can see the figures in another currency.
 
-**Built for** Long Tail — Consumer Apps with CoinGecko Data (Superteam Earn), Consumer Apps · **Try it:** https://docket-gold-chi.vercel.app · **Video:** (pending)
+**Built for** Long Tail — Consumer Apps with CoinGecko Data (Superteam Earn), Consumer Apps · **Try it:** https://docketstatements.vercel.app · **Video:** (pending)
 
 **Try this, no wallet needed:**
-1. Open the [sample statement](https://docket-gold-chi.vercel.app/v/b000f9e79c727b78d5e8ee5b21b4b0dd59880bb022d5ffa19b6a29f8e07b1496): AR$4,404.61 that answers the request ["Loan application"](https://docket-gold-chi.vercel.app/ask/Y5VhexwYeqUJYAhbdwm6YH) (at least AR$3,000 a month over the last 30 days). Every check runs live and ends in **Verified**, including "Answers the request"; the bars show it meets the minimum. Tap **USD** or **GBP** to see the line re-priced at its own hour; **Back to ARS** returns the signed figures.
+1. Open the [sample statement](https://docketstatements.vercel.app/v/b000f9e79c727b78d5e8ee5b21b4b0dd59880bb022d5ffa19b6a29f8e07b1496): AR$4,404.61 that answers the request ["Loan application"](https://docketstatements.vercel.app/ask/Y5VhexwYeqUJYAhbdwm6YH) (at least AR$3,000 a month over the last 30 days). Every check runs live and ends in **Verified**, including "Answers the request"; the bars show it meets the minimum. Tap **USD** or **GBP** to see the line re-priced at its own hour; **Back to ARS** returns the signed figures.
 2. Edit any amount in [its PDF](docs/samples/sample-statement.pdf) and upload it under **Compare your copy**: that line is flagged with both values. [This copy](docs/samples/sample-statement-edited.pdf) has receipt #1 raised from AR$4,404.61 to AR$14,404.61.
 3. On the home page, paste any Solana address under **Preview** to see its receipts valued in your currency, with spam transfers set aside. A preview is never issued.
-4. Open [/ask](https://docket-gold-chi.vercel.app/ask), create a request (for example at least ₦400,000 a month over the last 60 days) and open the link it gives you. Preview any address there: the receipts screen shows the request and whether the ticked income meets it.
-5. The home page's **Check the sample** opens an [earlier statement](https://docket-gold-chi.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a) ($85.79, 7 SOL payments, issued before the spam check): there the spam check names receipts #4–#7 as dust, and the verdict is still **Verified**.
+4. Open [/ask](https://docketstatements.vercel.app/ask), create a request (for example at least ₦400,000 a month over the last 60 days) and open the link it gives you. Preview any address there: the receipts screen shows the request and whether the ticked income meets it.
+5. The home page's **Check the sample** opens an [earlier statement](https://docketstatements.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a) ($85.79, 7 SOL payments, issued before the spam check): there the spam check names receipts #4–#7 as dust, and the verdict is still **Verified**.
 
 | Verify (phone) | Compare a copy | Receipts | Income request |
 |---|---|---|---|
