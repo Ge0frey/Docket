@@ -1,6 +1,7 @@
 // CoinGecko Pro API adapter. The only module that talks to CoinGecko.
 import { coingeckoKey } from "./env";
 import { fetchJson, UpstreamError } from "./upstream";
+import { TOKEN_HISTORY_FROM } from "../period";
 
 const BASE = "https://pro-api.coingecko.com/api/v3";
 
@@ -51,7 +52,7 @@ interface CgTransferPage {
  * Earliest Solana transfer history the endpoint returns. Observed 2026-12-13: two unrelated busy
  * wallets both have their first transfers on 2026-10-13 (09:32 and 10:18 UTC) and none before.
  */
-export const SOLANA_TRANSFERS_FROM = "2026-10-13";
+export const SOLANA_TRANSFERS_FROM = TOKEN_HISTORY_FROM;
 const COVERAGE_MS = Date.parse(`${SOLANA_TRANSFERS_FROM}T00:00:00Z`);
 
 const WINDOW_MS = 30 * 86_400_000 - 60_000; // the endpoint accepts windows of at most 30 days

@@ -1,6 +1,7 @@
 // F8: re-check an issued statement from public data. Recompute the hash, check the wallet's
 // signature and the devnet memo, confirm every receipt on Solana and in CoinGecko's transfers,
-// re-price every line, re-add the totals and recompute the payer checks. Never green on an incomplete run.
+// re-price every line, re-add the totals and recompute the payer checks and the spam check (F15).
+// Never green on an incomplete run.
 import { canonical, memoText, sha256Hex, signedMessage, type Anchor, type Statement } from "../statement";
 import { verifyWalletSignature } from "../signature";
 import { add, relDiff } from "../decimal";
@@ -8,7 +9,9 @@ import { DRIFT_TOLERANCE, type VerifyEvent, type Verdict } from "../verify-types
 import { confirmMemo, confirmReceipt, type ReceiptCheck } from "./solana";
 import { splReceipts } from "./receipts";
 import { valueReceipts } from "./valuation";
-import { payerFacts } from "./payers";
+import { payerFacts, walletOutflows } from "./payers";
+import { isFlagged, spamFlags } from "../spam";
+import { sameRequest, type IncomeRequest } from "../request";
 import { periodBounds } from "../period";
 import { UpstreamError } from "./upstream";
 import { ConfigError } from "./env";
@@ -20,6 +23,8 @@ export interface VerifyDeps {
   splReceipts: typeof splReceipts;
   valueReceipts: typeof valueReceipts;
   payerFacts: typeof payerFacts;
+  walletOutflows: typeof walletOutflows;
+  loadRequest: (id: string) => Promise<IncomeRequest | null>;
 }
 
 const RECEIPT_REASON: Record<Exclude<ReceiptCheck, { ok: true }>["reason"], string> = {
@@ -80,6 +85,19 @@ export async function* verifyStatement(id: string, deps: VerifyDeps): AsyncGener
   } catch (e) {
     incomplete ??= `Couldn't finish checking: ${sourceName(e)} unavailable`;
     yield { type: "check", id: "anchor", state: "error", detail: `${sourceName(e)} unavailable` };
+  }
+
+  // 3b. F16: the request this statement answers still says the same (it's part of the signed content).
+  if (s.request) {
+    try {
+      const stored = await deps.loadRequest(s.request.id);
+      const ok = !!stored && sameRequest(s.request, s.currency, stored);
+      yield { type: "check", id: "request", state: ok ? "pass" : "fail", detail: ok ? undefined : "the request it answers doesn't match" };
+      if (!ok) fail("the request this statement answers doesn't match");
+    } catch (e) {
+      incomplete ??= `Couldn't finish checking: ${sourceName(e)} unavailable`;
+      yield { type: "check", id: "request", state: "error", detail: `${sourceName(e)} unavailable` };
+    }
   }
 
   // 4. Every receipt: on Solana (RPC), in CoinGecko's transfers (tokens), and re-priced.
@@ -166,6 +184,18 @@ export async function* verifyStatement(id: string, deps: VerifyDeps): AsyncGener
     } catch {
       yield { type: "payer-error", address: p.address };
     }
+  }
+
+  // 7. Lines that look like spam (Docket's analysis; shown, not part of the verdict).
+  try {
+    const paid = await deps.walletOutflows(s.wallet);
+    const flags = spamFlags(s.receipts, s.wallet, paid);
+    yield {
+      type: "lines",
+      flagged: s.receipts.flatMap((r, i) => (isFlagged(flags[i]) ? [{ n: r.n, dust: flags[i].dust, lookalike: flags[i].lookalike }] : [])),
+    };
+  } catch {
+    yield { type: "lines-error" };
   }
 
   let verdict: Verdict;

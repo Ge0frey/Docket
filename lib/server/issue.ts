@@ -4,6 +4,8 @@ import { canonical, memoText, sha256Hex, signedMessage, SOLANA_ADDRESS_RE, type 
 import { verifyWalletSignature } from "../signature";
 import { confirmMemo, confirmReceipt } from "./solana";
 import { getJson, putJson } from "./store";
+import { loadRequest, recordAnswer } from "./requests";
+import { sameRequest } from "../request";
 
 export type IssueResult =
   | { ok: true; id: string }
@@ -39,6 +41,16 @@ export async function issueStatement(body: { statement?: unknown; signature?: un
   if (Math.abs(Date.now() - issued) > 30 * 60_000) return { ok: false, status: 422, error: "issue time is too far from now" };
   if (await getJson<Statement>(`statements/${hash}.json`)) return { ok: false, status: 409, error: "already issued", id: hash };
 
+  // F16: a statement that answers a request must say exactly what the stored request says, and
+  // cover the requested days up to the day it's issued.
+  if (s.request) {
+    const stored = await loadRequest(s.request.id);
+    if (!stored || !sameRequest(s.request, s.currency, stored)) return { ok: false, status: 422, error: "doesn't match the request it answers" };
+    const issuedDay = Date.parse(s.issuedAt.slice(0, 10) + "T00:00:00Z");
+    const lag = (issuedDay - Date.parse(s.period.to + "T00:00:00Z")) / 86_400_000;
+    if (lag < 0 || lag > 1) return { ok: false, status: 422, error: "the period must end on the day it's issued" };
+  }
+
   const memo = await confirmMemo(body.memoTx, s.wallet, memoText(hash));
   if (!memo.ok) return { ok: false, status: 422, error: `anchor: ${REASON[memo.reason]}` };
 
@@ -50,6 +62,14 @@ export async function issueStatement(body: { statement?: unknown; signature?: un
   const anchor: Anchor = { hash, signature: body.signature, memoTx: body.memoTx, cluster: "devnet", confirmedAt: memo.confirmedAt };
   await putJson(`statements/${hash}.json`, s);
   await putJson(`anchors/${hash}.json`, anchor);
+  if (s.request) {
+    try {
+      await recordAnswer(s.request.id, hash, s.issuedAt);
+    } catch {
+      // The statement is issued and verifiable; only the request page's "answered" notice is missed.
+      console.error("[storage] couldn't record the answer to a request");
+    }
+  }
   return { ok: true, id: hash };
 }
 

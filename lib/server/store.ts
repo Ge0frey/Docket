@@ -33,3 +33,14 @@ export async function storeHealth(): Promise<boolean> {
   await wrap(() => list({ limit: 1, token }));
   return true;
 }
+
+/** Paths under a prefix with their upload times, newest first. */
+export async function listPaths(prefix: string): Promise<{ pathname: string; uploadedAt: string }[]> {
+  const token = blobToken();
+  return wrap(async () => {
+    const r = await list({ prefix, limit: 100, token });
+    return r.blobs
+      .map((b) => ({ pathname: b.pathname, uploadedAt: new Date(b.uploadedAt).toISOString() }))
+      .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+  });
+}
