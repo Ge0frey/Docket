@@ -273,7 +273,7 @@ select.input {
 .wl-total { font-size: clamp(4rem, 14vw, 19rem); padding-bottom: 0.08em; overflow-x: clip; max-width: 100%; }
 .hero--answer .wl-total { font-size: clamp(3.5rem, 9vw, 13rem); }
 .hero__cap { font-weight: 700; color: var(--color-on-band-muted); max-width: 62ch; }
-.hero__cap a { color: var(--color-on-band); }
+.hero__cap a { color: var(--color-on-band); white-space: nowrap; }
 .hero__copy { display: grid; gap: var(--space-5); justify-items: start; align-content: end; min-width: 0; }
 .hero__title { font-size: clamp(2.25rem, 4.2vw, 4.5rem); line-height: 0.98; max-width: 15ch; }
 .hero__lead { font-size: clamp(1.0625rem, 1.25vw, 1.25rem); line-height: 1.55; color: var(--color-on-band-muted); max-width: 46ch; }

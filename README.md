@@ -13,7 +13,7 @@ A landlord can also ask first: they set a monthly minimum and a period, send a l
 2. Edit any amount in [its PDF](docs/samples/sample-statement.pdf) and upload it under **Compare your copy**: that line is flagged with both values. [This copy](docs/samples/sample-statement-edited.pdf) has receipt #1 raised from AR$4,404.61 to AR$14,404.61.
 3. On the home page, paste any Solana address under **Preview** to see its receipts valued in your currency, with spam transfers set aside. A preview is never issued.
 4. Open [/ask](https://docket-gold-chi.vercel.app/ask), create a request (for example at least ₦400,000 a month over the last 60 days) and open the link it gives you. Preview any address there: the receipts screen shows the request and whether the ticked income meets it.
-5. The home page's **See a sample statement** opens an [earlier statement](https://docket-gold-chi.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a) ($85.79, 7 SOL payments, issued before the spam check): there the spam check names receipts #4–#7 as dust, and the verdict is still **Verified**.
+5. The home page's **Check the sample** opens an [earlier statement](https://docket-gold-chi.vercel.app/v/6722b6aefaa78e76c8f280ea6f8f41217480195439548403c7064fc0ef249e4a) ($85.79, 7 SOL payments, issued before the spam check): there the spam check names receipts #4–#7 as dust, and the verdict is still **Verified**.
 
 | Verify (phone) | Compare a copy | Receipts | Income request |
 |---|---|---|---|
@@ -38,20 +38,6 @@ Everything below runs on real data: there's no mock or demo mode.
 | Income requests: a reader sets a monthly minimum and a period and gets a link; the statement carries the request, and the verify page and PDF say whether it meets it | Works: the sample answers a real request, and the request's page shows it answered | `lib/request.ts`, `lib/server/requests.ts`, `app/ask/`, `app/r/[id]/page.tsx`, `components/RequirementPanel.tsx`, `tests/request.test.ts` |
 | Currency switch on the verify page: every line re-priced at its own hour in another currency | Works | `app/v/[id]/page.tsx`, `lib/lens.ts`, `tests/lens.test.ts` |
 | Anchor network | Solana **devnet** (MVP), labelled on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/4gk8C88qSadueCDW5gYZWSuL9uYJphmskFhEcRtKBSU4dviQ14o3woPM6DwUcdTDX2x3uC1BshSx741PHjFdoCHh?cluster=devnet) |
-
-## Known limitations
-- **Anchor network:** memos are anchored on Solana **devnet**, not mainnet. If devnet were reset, its memos would be gone and older statements would fail the anchor check.
-- **Token history:** CoinGecko's Solana wallet transfers start on 13 Oct 2026, so USDC/USDT receipts before then don't appear. The receipts screen says so in amber, and so does the request form when a window reaches back before that date.
-- **SOL history:** SOL receipts come from the wallet's last 300 transactions. Very busy wallets show only their most recent token receipts, and the coverage line names the earliest date listed.
-- **Recipient count:** "other wallets paid" counts the payer's outgoing transfers of any token, SOL included, and stops at 5 pages, shown with a "+". Statements issued before 14 Dec 2026, both samples included, print it as "in USDC or USDT"; the count was always any token.
-- **Received, not earned:** a statement proves which payments reached the wallet and from whom. The payer check helps a reader judge whether that looks like income, but it can't prove the money was earned.
-- **Compare a copy** checks each line's value and the total, not its date, payer or crypto amount. The PDF prints payer checks as issued; the verify page recomputes them.
-- **Spam check:** the lookalike rule compares the first and last 4 characters against addresses the wallet knows (itself, those it paid in 180 days, other payers); other imitations aren't caught. If paid addresses can't load, only dust is checked and the screen says so.
-- **Income requests:** windows are 30, 60 or 90 days ending on the issue day, so only a wallet paid in that window can answer one usefully. A request's label is visible to anyone with its link, and creating requests is anonymous with a best-effort rate limit. A statement that falls short of a request has been checked in unit tests and on the earner's screen, not yet issued live.
-- **Currency switch:** a display for the reader; the signed statement keeps its one currency, and the request's result stays in the request's currency.
-- **Sample statements:** small and real. The README's sample is one 2.7 USDC payment sent to the demo wallet for this demo, answering a request created for it. The home page's earlier sample is 7 SOL payments, $85.79, issued before the spam check, so 4 of its lines are dust and the verify page says so.
-- **Statements can't be revoked,** and their wallet and receipts are public (the privacy notice says so).
-- **Untested wallet states:** a refresh after signing, a disconnect mid-issue and a wallet with no devnet SOL are handled in code but untested in a browser.
 
 ## Judging criteria
 | Criterion | What we built | Where to look |

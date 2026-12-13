@@ -284,7 +284,7 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
       <section className="hero hero--app hero--verify band" aria-labelledby="page-h1">
         <div className="hero__figure">
           <h1 id="page-h1" className="sr-only">Income statement check</h1>
-          <p className="wl-total cond">{view ? money(view.total, lens) : money(s.totals.value, s.currency)}</p>
+          <p className="wl-total verify__total cond">{view ? money(view.total, lens) : money(s.totals.value, s.currency)}</p>
           <p className="hero__cap">
             {s.totals.count} payment{s.totals.count === 1 ? "" : "s"} · {periodLabel(s.period.from, s.period.to)}
             {view?.partial && " · some payments have no price for their hour in this currency and are left out"}
