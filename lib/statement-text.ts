@@ -1,0 +1,36 @@
+// Shared wording for payer checks, used on screen and in the PDF. The recipient count comes from
+// CoinGecko's wallet transfers, which list USDC/USDT (SPL tokens) and not native SOL, so the
+// sentences say so.
+import type { Statement } from "./statement";
+
+export function shortAddress(a: string): string {
+  return a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a;
+}
+
+export function payerName(p: { label: string; address: string }): string {
+  return p.label.trim() || shortAddress(p.address);
+}
+
+const grouped = (n: number) => n.toLocaleString("en-US");
+
+/** "paid 1,131+ other wallets in USDC or USDT in the last 90 days" */
+export function recipientsText(n: number, capped: boolean): string {
+  if (n === 0 && !capped) return "paid no other wallets in USDC or USDT in the last 90 days (SOL payments aren't counted)";
+  return `paid ${grouped(n)}${capped ? "+" : ""} other wallet${n === 1 && !capped ? "" : "s"} in USDC or USDT in the last 90 days`;
+}
+
+/** "once", "3 times, about every 30 days", "2 times, less than a day apart" */
+export function cadenceText(payments: number, median: number | null): string {
+  if (payments <= 1) return "once";
+  if (median === null) return `${payments} times`;
+  if (median === 0) return `${payments} times, less than a day apart`;
+  return `${payments} times, about every ${median === 1 ? "day" : `${median} days`}`;
+}
+
+export function payerSentence(p: Statement["payers"][number], reader: boolean): string {
+  const who = reader ? "this wallet" : "you";
+  const funded = p.fundedByWallet
+    ? `${reader ? "This wallet has" : "You have"} sent funds to this payer.`
+    : `${reader ? "This wallet" : "You"} never sent funds to this payer.`;
+  return `${payerName(p)} ${recipientsText(p.distinctRecipients, p.recipientsCapped)} and paid ${who} ${cadenceText(p.paymentsToWallet, p.medianDaysBetween)}. ${funded}`;
+}
