@@ -10,21 +10,30 @@ import { ApiError } from "@/lib/client/api";
 import { explorerTx, longDate, money, payment, shortAddr, dateTime } from "@/lib/format";
 import { periodLabel } from "@/lib/period";
 import { payerName, payerSentence } from "@/lib/statement-text";
+import { AddressDiff } from "@/components/AddressDiff";
+import { flagReason } from "@/lib/spam";
+import { RequirementPanel } from "@/components/RequirementPanel";
+import { requirementResult } from "@/lib/request";
+import { convertedView, type ConvertedView } from "@/lib/lens";
+import { api } from "@/lib/client/api";
+import { CURRENCY_CODES, type Currency } from "@/lib/statement";
 import type { VerifyEvent, Verdict } from "@/lib/verify-types";
 
 type ReceiptEv = Extract<VerifyEvent, { type: "receipt" }>;
 type CheckEv = Extract<VerifyEvent, { type: "check" }>;
 type PayerEv = Extract<VerifyEvent, { type: "payer" }>;
+type LinesEv = Extract<VerifyEvent, { type: "lines" }>;
 
 interface Run {
   checks: Partial<Record<CheckEv["id"], CheckEv>>;
   receipts: Map<number, ReceiptEv>;
   payers: Map<string, PayerEv | "error">;
+  lines: LinesEv | "error" | null;
   report: { verdict: Verdict; reason?: string } | null;
   streamError: boolean;
 }
 
-const emptyRun = (): Run => ({ checks: {}, receipts: new Map(), payers: new Map(), report: null, streamError: false });
+const emptyRun = (): Run => ({ checks: {}, receipts: new Map(), payers: new Map(), lines: null, report: null, streamError: false });
 
 export default function VerifyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -81,6 +90,8 @@ export default function VerifyPage({ params }: { params: Promise<{ id: string }>
             else if (ev.type === "receipt") r.receipts.set(ev.n, ev);
             else if (ev.type === "payer") r.payers.set(ev.address, ev);
             else if (ev.type === "payer-error") r.payers.set(ev.address, "error");
+            else if (ev.type === "lines") r.lines = ev;
+            else if (ev.type === "lines-error") r.lines = "error";
             else if (ev.type === "report") r.report = { verdict: ev.verdict, reason: ev.reason };
             push();
           }
@@ -148,10 +159,54 @@ export default function VerifyPage({ params }: { params: Promise<{ id: string }>
 function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; slow: boolean; onRetry: () => void; id: string }) {
   const s = issued.statement;
   const total = s.receipts.length;
+  // F17: the reader's currency switch (display only; the signed figures stay the record).
+  const [lens, setLens] = useState<Currency>(s.currency);
+  const [view, setView] = useState<ConvertedView | null>(null);
+  const [lensState, setLensState] = useState<"idle" | "loading" | "error">("idle");
+  const [lensFailed, setLensFailed] = useState<Currency | null>(null);
+  const lensCache = useRef(new Map<Currency, ConvertedView>());
+  const chooseLens = async (c: Currency) => {
+    if (c === s.currency) {
+      setLens(c);
+      setView(null);
+      setLensState("idle");
+      return;
+    }
+    const hit = lensCache.current.get(c);
+    if (hit) {
+      setLens(c);
+      setView(hit);
+      setLensState("idle");
+      return;
+    }
+    setLensState("loading");
+    setLensFailed(null);
+    try {
+      const r = await api<{ lines: { index: number; value: string }[]; missing: number[] }>("/api/value", {
+        method: "POST",
+        body: JSON.stringify({ currency: c, receipts: s.receipts.map((x) => ({ txHash: x.txHash, asset: x.asset, amount: x.amount, blockTime: x.blockTime })) }),
+        timeoutMs: 90000,
+      });
+      const v = convertedView(s.receipts, r.lines, r.missing);
+      lensCache.current.set(c, v);
+      setLens(c);
+      setView(v);
+      setLensState("idle");
+    } catch {
+      setLensFailed(c);
+      setLensState("error");
+    }
+  };
+  const shownValue = (n: number, issuedValue: string) => {
+    if (!view) return money(issuedValue, s.currency);
+    const v = view.values.get(n);
+    return v == null ? "No price for this hour" : money(v, lens);
+  };
   const done = run.receipts.size;
   const report = run.report;
   const incomplete = report?.verdict === "incomplete" || run.streamError;
   const finished = !!report && !incomplete;
+  const lensReady = finished && (report?.verdict === "verified" || report?.verdict === "notes");
 
   const days: WallDay[] = useMemo(
     () =>
@@ -171,7 +226,7 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
   const foundOk = done - chainBad.length - transfersBad.length - errors.filter((e) => e.at !== "price").length;
   const checksFinished =
     Object.values(run.checks).filter((c) => c && c.state !== "error").length + [...run.receipts.values()].filter((e) => e.state !== "error").length;
-  const checksTotal = 4 + total;
+  const checksTotal = 4 + (s.request ? 1 : 0) + total;
 
   const head = (() => {
     if (incomplete) return null;
@@ -232,10 +287,41 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
       )}
       {slow && !report && <p className="note note--warn">Some checks are slow. The finished ones are shown below.</p>}
 
-      <p className="verify__total num cond footed">{money(s.totals.value, s.currency)}</p>
+      {view && (
+        <p className="lens-banner" role="status">
+          Reader&apos;s view in {lens.toUpperCase()}, priced at each payment&apos;s hour from CoinGecko. The signed statement is in {s.currency.toUpperCase()}.{" "}
+          <button type="button" className="linkbtn" onClick={() => chooseLens(s.currency)}>Back to {s.currency.toUpperCase()}</button>
+        </p>
+      )}
+      <p className="verify__total num cond footed">{view ? money(view.total, lens) : money(s.totals.value, s.currency)}</p>
       <p className="verify__sub">
         {s.totals.count} payment{s.totals.count === 1 ? "" : "s"} · {periodLabel(s.period.from, s.period.to)}
+        {view?.partial && " · some payments have no price for their hour in this currency and are left out"}
       </p>
+      <div className="lens" role="group" aria-label="See the amounts in another currency">
+        <span className="lens__label">See in</span>
+        {CURRENCY_CODES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="chip"
+            aria-pressed={c === lens}
+            disabled={!lensReady || lensState === "loading"}
+            onClick={() => chooseLens(c)}
+          >
+            {c.toUpperCase()}
+            {c === s.currency && <span className="chip__note"> · as issued</span>}
+          </button>
+        ))}
+        {!lensReady && <span className="muted">{finished ? "Available for verified statements" : "Available once checked"}</span>}
+        {lensState === "loading" && <span className="muted"><span className="pulse" aria-hidden="true" style={{ display: "inline-block", marginRight: 6 }} />Pricing each payment…</span>}
+        {lensState === "error" && (
+          <span className="inline-error">
+            Couldn&apos;t load prices from CoinGecko.{" "}
+            {lensFailed && <button type="button" className="linkbtn" onClick={() => chooseLens(lensFailed)}>Retry</button>}
+          </span>
+        )}
+      </div>
       <p className="verify__issuer">
         Issued by the wallet owner <code className="mono" title={s.wallet}>{shortAddr(s.wallet)}</code> on {longDate(s.issuedAt)}, anchored on Solana devnet.
       </p>
@@ -262,6 +348,16 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
             </ul>
           ) : undefined,
         )}
+        {s.request &&
+          li(
+            checkState(run.checks.request),
+            `Answers the request “${s.request.label}”`,
+            run.checks.request?.detail ? (
+              <ul>
+                <li>{run.checks.request.detail}</li>
+              </ul>
+            ) : undefined,
+          )}
         {li(
           chainBad.length || transfersBad.length ? "bad" : done === total && !errors.some((e) => e.at !== "price") ? "ok" : "wait",
           chainBad[0] ? `Receipt #${chainBad[0].n}: ${chainBad[0].detail}` : transfersBad[0] ? `Receipt #${transfersBad[0].n}: ${transfersBad[0].detail}` : `${foundOk} of ${total} payments found, each paid to this wallet`,
@@ -286,10 +382,15 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
         {li(checkState(run.checks.totals), "Totals re-added")}
       </ul>
 
+      {s.request && finished && (report.verdict === "verified" || report.verdict === "notes") && (
+        <RequirementPanel result={requirementResult(s.period, s.receipts, s.request)} request={s.request} currency={s.currency} viewer="reader" />
+      )}
+
       <ol className="receipt-list" aria-label="Receipts">
         {s.receipts.map((r) => {
           const ev = run.receipts.get(r.n);
           const p = s.payers.find((x) => x.address === r.from);
+          const flag = run.lines && run.lines !== "error" ? run.lines.flagged.find((f) => f.n === r.n) : undefined;
           return (
             <li key={r.n} className={ev?.state === "fail" ? "is-bad" : undefined}>
               <span className="num">#{r.n}</span>
@@ -298,12 +399,15 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
                 <br />
                 <span className="muted">{p ? payerName(p) : shortAddr(r.from)}</span>{" "}
                 <a href={explorerTx(r.txHash, "mainnet")} target="_blank" rel="noreferrer">Solana explorer</a>
+                {flag && <span className="flag-reason">{flagReason(flag, true)}</span>}
               </span>
-              <span className="num">{money(r.value, s.currency)}</span>
+              <span className="num">{shownValue(r.n, r.value)}</span>
             </li>
           );
         })}
       </ol>
+
+      <SpamAnalysis lines={run.lines} statement={s} />
 
       {s.payers.map((p) => {
         const now = run.payers.get(p.address);
@@ -324,6 +428,55 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
         <a href={explorerTx(issued.anchor.memoTx, "devnet")} target="_blank" rel="noreferrer">memo on Solana devnet</a>
       </p>
       <Attribution />
+    </div>
+  );
+}
+
+/** F15: whether any line looks like spam. Docket's analysis, recomputed now; not part of the verdict. */
+function SpamAnalysis({ lines, statement: s }: { lines: Run["lines"]; statement: Issued["statement"] }) {
+  const label = (
+    <p className="label-analysis">
+      Docket&apos;s analysis · {lines === "error" ? "couldn't check now" : lines ? "checked now" : "checking…"}
+    </p>
+  );
+  if (!lines || lines === "error")
+    return (
+      <div className="analysis">
+        <p className="muted">{lines === "error" ? "Couldn't check the lines for spam: a data source is unavailable." : "Checking the lines for spam…"}</p>
+        {label}
+      </div>
+    );
+  return (
+    <div className="analysis">
+      <ul className="facts">
+        {lines.flagged.length === 0 ? (
+          <li>
+            <span className="dot" aria-hidden="true" />
+            <span>No line looks like spam: none is dust, and no payer imitates an address this wallet knows.</span>
+          </li>
+        ) : (
+          lines.flagged.map((f) => {
+            const r = s.receipts.find((x) => x.n === f.n);
+            return (
+              <li key={f.n} className="is-warn">
+                <span className="dot dot--note" aria-hidden="true" />
+                {f.lookalike && r ? (
+                  <details>
+                    <summary>Receipt #{f.n}: {flagReason(f, true).toLowerCase()}</summary>
+                    <AddressDiff address={r.from} known={f.lookalike.address} kind={f.lookalike.kind} reader />
+                  </details>
+                ) : (
+                  <span>
+                    Receipt #{f.n}: {flagReason(f, true).toLowerCase()}
+                    {r ? ` (${payment(r.amount, r.asset)})` : ""}
+                  </span>
+                )}
+              </li>
+            );
+          })
+        )}
+      </ul>
+      {label}
     </div>
   );
 }

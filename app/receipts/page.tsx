@@ -1,22 +1,31 @@
 "use client";
 // SC2 Receipts: choose the income receipts, label payers, see values, totals and payer checks.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Attribution } from "@/components/Attribution";
 import { AppBar } from "@/components/AppBar";
 import { PaydayWall } from "@/components/PaydayWall";
 import { Cadence, PayerFacts, payerName } from "@/components/PayerCard";
+import { AddressDiff } from "@/components/AddressDiff";
 import { useDraft, receiptKey, type PayerFacts as Facts, type ReceiptsCoverage, type ValuedLine } from "@/lib/client/draft";
 import { api, ApiError, SOURCE_LABEL } from "@/lib/client/api";
 import { monthlySubtotals, payersOf, rowsOf, tickedRows, totalOfRows } from "@/lib/client/selection";
 import { CURRENCIES, CURRENCY_CODES, type Currency, type RawReceipt } from "@/lib/statement";
 import { lastMonths } from "@/lib/period";
 import { dateTime, explorerTx, longDate, money, payment, shortAddr } from "@/lib/format";
+import { flagReason, isFlagged, type SpamFlag } from "@/lib/spam";
+import { add } from "@/lib/decimal";
+import type { Row } from "@/lib/client/selection";
+import { RequirementPanel } from "@/components/RequirementPanel";
+import { requestPeriod, requirementPhrase, requirementResult, statementRequest } from "@/lib/request";
 
 interface ReceiptsResponse {
   receipts: RawReceipt[];
   coverage: ReceiptsCoverage;
   errors: { source: string; error: string }[];
+  /** aligned with receipts: set when a receipt looks like spam (F15) */
+  flags: (SpamFlag | null)[];
+  flagsPartial: boolean;
 }
 
 type Phase = "idle" | "finding" | "valuing" | "done" | "failed" | "cancelled";
@@ -45,6 +54,13 @@ export default function ReceiptsPage() {
   useEffect(() => {
     if (ready && !draft.address) router.replace("/");
   }, [ready, draft.address, router]);
+
+  // F16: a request's period always ends today, so a draft kept overnight moves its window forward.
+  useEffect(() => {
+    if (!ready || !draft.request) return;
+    const p = requestPeriod(draft.request.windowDays);
+    if (p.to !== draft.period.to) update({ period: p });
+  }, [ready, draft.request, draft.period.to, update]);
 
   const value = useCallback(
     async (receipts: RawReceipt[], currency: Currency, signal: AbortSignal) => {
@@ -90,7 +106,21 @@ export default function ReceiptsPage() {
         { signal: ctrl.signal, timeoutMs: 150000 },
       );
       setSourceErrors(r.errors);
-      update((d) => ({ receipts: r.receipts, coverage: r.coverage, receiptsKey: key, values: {}, valuedIn: null, selected: keepSelection(d.selected, r.receipts) }));
+      const flags: Record<string, SpamFlag> = {};
+      r.receipts.forEach((rc, i) => {
+        const f = r.flags?.[i];
+        if (isFlagged(f)) flags[receiptKey(rc)] = f;
+      });
+      update((d) => ({
+        receipts: r.receipts,
+        coverage: r.coverage,
+        receiptsKey: key,
+        values: {},
+        valuedIn: null,
+        flags,
+        flagsPartial: !!r.flagsPartial,
+        selected: keepSelection(d.selected, r.receipts),
+      }));
       if (r.receipts.length) await value(r.receipts, draft.currency, ctrl.signal);
       else setPhase("done");
     } catch (e) {
@@ -129,11 +159,20 @@ export default function ReceiptsPage() {
   }, [phase]);
 
   const rows = useMemo(() => rowsOf(draft), [draft]);
+  // F15: transfers that look like spam are set aside in their own group, below the ledger.
+  const mainRows = useMemo(() => rows.filter((r) => !isFlagged(r.flag)), [rows]);
+  const asideRows = useMemo(() => rows.filter((r) => isFlagged(r.flag)), [rows]);
   const [shown, setShown] = useState(PAGE);
+  // The set-aside rows render only once the group is opened: busy wallets can have hundreds.
+  const [asideOpen, setAsideOpen] = useState(false);
   const ticked = useMemo(() => tickedRows(rows), [rows]);
   const payers = useMemo(() => payersOf(rows, draft.labels), [rows, draft.labels]);
   const total = useMemo(() => totalOfRows(rows), [rows]);
   const subtotals = useMemo(() => monthlySubtotals(rows, draft.period.from, draft.period.to), [rows, draft.period]);
+  const requirement = useMemo(
+    () => (draft.request ? requirementResult(draft.period, ticked.map((r) => ({ blockTime: r.receipt.blockTime, value: r.valued.value })), draft.request) : null),
+    [draft.request, draft.period, ticked],
+  );
 
   // Payer checks for every payer of a ticked receipt.
   const checkPayer = useCallback(
@@ -180,27 +219,88 @@ export default function ReceiptsPage() {
   const setMonths = (m: 3 | 6 | 12) => update({ months: m, period: lastMonths(m) });
   const toggle = (k: string, on: boolean) => update((d) => ({ selected: { ...d.selected, [k]: on } }));
 
+  const ledgerRow = (r: Row) => {
+    const label = draft.labels[r.receipt.from];
+    const noPrice = r.valued === null;
+    const flag = isFlagged(r.flag) ? r.flag : null;
+    return (
+      <Fragment key={r.key}>
+        <tr className={`${r.ticked ? "" : "is-off"}${flag?.lookalike ? " has-detail" : ""}`}>
+          <td>
+            <label>
+              <input
+                type="checkbox"
+                checked={r.ticked}
+                disabled={!r.valued}
+                onChange={(e) => toggle(r.key, e.target.checked)}
+                aria-label={`Count ${payment(r.receipt.amount, r.receipt.asset)} received ${dateTime(r.receipt.blockTime)} as income`}
+              />
+            </label>
+          </td>
+          <td>
+            {dateTime(r.receipt.blockTime)}
+            <a href={explorerTx(r.receipt.txHash, "mainnet")} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+              Explorer<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </td>
+          <td className="num">{payment(r.receipt.amount, r.receipt.asset)}</td>
+          <td>
+            {label || <span className="muted">No label</span>} <code className="mono">{shortAddr(r.receipt.from)}</code>
+            {flag && <span className="flag-reason">{flagReason(flag)}</span>}
+          </td>
+          <td className="num">
+            {noPrice ? <span className="no-price">No price for this hour</span> : r.valued ? money(r.valued.value, cur) : "…"}
+          </td>
+        </tr>
+        {flag?.lookalike && (
+          <tr className="ledger__detail">
+            <td />
+            <td colSpan={4}>
+              <AddressDiff address={r.receipt.from} known={flag.lookalike.address} kind={flag.lookalike.kind} />
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    );
+  };
+  const asideWorth = add(asideRows.map((r) => r.valued?.value ?? "0"), 2);
+  const asideValued = asideRows.every((r) => r.valued !== undefined);
+
   return (
     <>
       <AppBar step="receipts" />
       <main id="content" className="page">
         <div className="controls">
-          <label>
-            Period
-            <select className="input" value={draft.months} onChange={(e) => setMonths(Number(e.target.value) as 3 | 6 | 12)} disabled={busy}>
-              <option value={3}>Last 3 months</option>
-              <option value={6}>Last 6 months</option>
-              <option value={12}>Last 12 months</option>
-            </select>
-          </label>
-          <label>
-            Currency
-            <select className="input" value={cur} onChange={(e) => { setValueError(false); update({ currency: e.target.value as Currency }); }} disabled={busy}>
-              {CURRENCY_CODES.map((c) => (
-                <option key={c} value={c}>{c.toUpperCase()} {CURRENCIES[c].symbol}</option>
-              ))}
-            </select>
-          </label>
+          {draft.request ? (
+            <div className="request-banner">
+              <p>
+                <b>Answering &ldquo;{draft.request.label}&rdquo;</b>: {requirementPhrase(draft.request, draft.request.currency)}.
+              </p>
+              <p className="muted">
+                Last {draft.request.windowDays} days in {draft.request.currency.toUpperCase()}: the request sets the period and the currency.
+              </p>
+            </div>
+          ) : (
+            <>
+            <label>
+              Period
+              <select className="input" value={draft.months} onChange={(e) => setMonths(Number(e.target.value) as 3 | 6 | 12)} disabled={busy}>
+                <option value={3}>Last 3 months</option>
+                <option value={6}>Last 6 months</option>
+                <option value={12}>Last 12 months</option>
+              </select>
+            </label>
+            <label>
+              Currency
+              <select className="input" value={cur} onChange={(e) => { setValueError(false); update({ currency: e.target.value as Currency }); }} disabled={busy}>
+                {CURRENCY_CODES.map((c) => (
+                  <option key={c} value={c}>{c.toUpperCase()} {CURRENCIES[c].symbol}</option>
+                ))}
+              </select>
+            </label>
+            </>
+          )}
+
           {coverage && (
             <p className={`coverage${solShort || cgShort || coverage.cgCapped ? " is-warn" : ""}`}>
               {coverage.cgFrom
@@ -270,7 +370,7 @@ export default function ReceiptsPage() {
           {phase === "done" && !hasRows && sourceErrors.length < 2 && (
             <div className="state-msg">
               <p className="state-msg__line">No USDC, USDT or SOL arrived in this period</p>
-              {draft.months < 12 && <button type="button" className="btn btn--secondary" onClick={() => setMonths(12)}>Try a longer period</button>}
+              {draft.months < 12 && !draft.request && <button type="button" className="btn btn--secondary" onClick={() => setMonths(12)}>Try a longer period</button>}
             </div>
           )}
         </div>
@@ -301,38 +401,12 @@ export default function ReceiptsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.slice(0, shown).map((r) => {
-                      const label = draft.labels[r.receipt.from];
-                      const noPrice = r.valued === null;
-                      return (
-                        <tr key={r.key} className={r.ticked ? "" : "is-off"}>
-                          <td>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={r.ticked}
-                                disabled={!r.valued}
-                                onChange={(e) => toggle(r.key, e.target.checked)}
-                                aria-label={`Count ${payment(r.receipt.amount, r.receipt.asset)} received ${dateTime(r.receipt.blockTime)} as income`}
-                              />
-                            </label>
-                          </td>
-                          <td>
-                            {dateTime(r.receipt.blockTime)}
-                            <a href={explorerTx(r.receipt.txHash, "mainnet")} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-                              Explorer<span className="sr-only"> (opens in a new tab)</span>
-                            </a>
-                          </td>
-                          <td className="num">{payment(r.receipt.amount, r.receipt.asset)}</td>
-                          <td>
-                            {label || <span className="muted">No label</span>} <code className="mono">{shortAddr(r.receipt.from)}</code>
-                          </td>
-                          <td className="num">
-                            {noPrice ? <span className="no-price">No price for this hour</span> : r.valued ? money(r.valued.value, cur) : "…"}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {mainRows.slice(0, shown).map((r) => ledgerRow(r))}
+                    {mainRows.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="muted">Every transfer in this period looks like spam. Check the set-aside group below.</td>
+                      </tr>
+                    )}
                   </tbody>
                   <tfoot>
                     <tr>
@@ -342,16 +416,56 @@ export default function ReceiptsPage() {
                   </tfoot>
                 </table>
               </div>
-              {rows.length > shown && (
+              {mainRows.length > shown && (
                 <p className="more-rows">
-                  Showing {shown.toLocaleString("en-US")} of {rows.length.toLocaleString("en-US")} receipts.{" "}
+                  Showing {shown.toLocaleString("en-US")} of {mainRows.length.toLocaleString("en-US")} receipts.{" "}
                   <button type="button" className="btn btn--secondary btn--small" onClick={() => setShown((n) => n + PAGE)}>
-                    Show {Math.min(PAGE, rows.length - shown)} more
+                    Show {Math.min(PAGE, mainRows.length - shown)} more
                   </button>
                 </p>
               )}
+              {asideRows.length > 0 && (
+                <details className="set-aside" open={asideOpen} onToggle={(e) => setAsideOpen((e.target as HTMLDetailsElement).open)}>
+                  <summary>
+                    Set aside: {asideRows.length} transfer{asideRows.length === 1 ? "" : "s"} that look{asideRows.length === 1 ? "s" : ""} like spam
+                    {asideValued && (
+                      <span className="muted">
+                        {" "}
+                        ({Number(asideWorth) === 0 ? `worth less than ${money("0.01", cur)} in total` : `worth ${money(asideWorth, cur)} in total`})
+                      </span>
+                    )}
+                  </summary>
+                  <p className="muted">
+                    Tiny transfers and payers whose address imitates one you know are often spam, sent so the address gets copied by mistake. Tick one only if it really is income.
+                  </p>
+                  {asideOpen && (
+                  <div className="table-wrap">
+                    <table className="ledger ledger--pick">
+                      <caption className="sr-only">Transfers that look like spam; tick one only if it is income</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Income</th>
+                          <th scope="col">Received (UTC)</th>
+                          <th scope="col" className="num">Payment</th>
+                          <th scope="col">From</th>
+                          <th scope="col" className="num">Value {CURRENCIES[cur].symbol}</th>
+                        </tr>
+                      </thead>
+                      <tbody>{asideRows.map((r) => ledgerRow(r))}</tbody>
+                    </table>
+                  </div>
+                  )}
+                  <p className="label-analysis">Docket&apos;s analysis</p>
+                </details>
+              )}
+              {draft.flagsPartial && (
+                <p className="note">The lookalike check was skipped: the addresses this wallet has paid couldn&apos;t load. Only dust was checked.</p>
+              )}
               {rows.some((r) => r.valued === null) && (
                 <p className="note">Receipts marked <b>No price for this hour</b> are left out of the totals.</p>
+              )}
+              {requirement && draft.request && (
+                <RequirementPanel result={requirement} request={statementRequest(draft.request)} currency={draft.request.currency} viewer="earner" />
               )}
               <dl className="subtotals" aria-label="Monthly subtotals">
                 {subtotals.map((s) => (

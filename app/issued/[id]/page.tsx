@@ -75,6 +75,11 @@ export default function IssuedPage({ params }: { params: Promise<{ id: string }>
               <p className="muted">
                 {issued.statement.totals.count} receipt{issued.statement.totals.count === 1 ? "" : "s"} · {periodLabel(issued.statement.period.from, issued.statement.period.to)}
               </p>
+              {issued.statement.request && (
+                <p className="note">
+                  Answers the request &ldquo;{issued.statement.request.label}&rdquo;. Its page now shows it as answered, so the reader can check it.
+                </p>
+              )}
               <p className="linkline">
                 <code className="mono">/v/{id.slice(0, 16)}</code>{" "}
                 <button type="button" className="btn btn--secondary btn--small" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>

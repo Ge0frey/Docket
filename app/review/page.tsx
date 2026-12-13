@@ -8,6 +8,8 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { AppBar } from "@/components/AppBar";
 import { Attribution } from "@/components/Attribution";
 import { StatementBlock } from "@/components/StatementBlock";
+import { RequirementPanel } from "@/components/RequirementPanel";
+import { requirementResult } from "@/lib/request";
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useDraft } from "@/lib/client/draft";
 import { statementFrom } from "@/lib/client/selection";
@@ -141,6 +143,9 @@ export default function ReviewPage() {
             <Attribution />
           </div>
           <div className="issue" aria-live="polite">
+            {shown.request && (
+              <RequirementPanel result={requirementResult(shown.period, shown.receipts, shown.request)} request={shown.request} currency={shown.currency} viewer="earner" />
+            )}
             {isPreview ? (
               <div className="state-msg" style={{ paddingTop: 0 }}>
                 <p className="stamp-preview cond">Preview — not issued</p>

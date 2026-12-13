@@ -75,6 +75,7 @@ export default async function Home() {
                 Turn the USDC, USDT and SOL paid to your wallet into a statement in your currency that a landlord or lender can check by scanning one code.
               </h1>
               <HomeActions />
+              <Link className="act-quiet" href="/ask">Asking someone for proof of income? Create a request</Link>
               {SAMPLE_ID && (
                 <Link className="act-quiet" href={`/v/${SAMPLE_ID}`}>See a sample statement</Link>
               )}
