@@ -1,5 +1,6 @@
 // The statement format and its rules (F4, F5, F6). Pure functions, shared by browser and server.
 import { add, fixed, mul } from "./decimal";
+import type { StatementRequest } from "./request";
 
 export const STATEMENT_VERSION = "docket/1";
 export const RATE_SOURCE = "CoinGecko market chart, hourly";
@@ -75,6 +76,8 @@ export interface Statement {
   payers: PayerCheck[];
   totals: { value: string; count: number };
   anchorCluster: "devnet";
+  /** Present only when the statement answers an income request (F16). Never null: absent keeps the hash. */
+  request?: StatementRequest;
 }
 
 export interface Anchor {
@@ -199,10 +202,11 @@ export function buildStatement(input: {
   issuedAt: string;
   lines: Omit<ReceiptLine, "n">[];
   payers: PayerCheck[];
+  request?: StatementRequest;
 }): Statement {
   const sorted = [...input.lines].sort((a, b) => a.blockTime.localeCompare(b.blockTime) || a.txHash.localeCompare(b.txHash));
   const receipts = sorted.map((l, i) => ({ ...l, n: i + 1 }));
-  return {
+  const s: Statement = {
     version: STATEMENT_VERSION,
     wallet: input.wallet,
     period: input.period,
@@ -214,6 +218,8 @@ export function buildStatement(input: {
     totals: { value: totalOf(receipts), count: receipts.length },
     anchorCluster: "devnet",
   };
+  if (input.request) s.request = { id: input.request.id, label: input.request.label, minMonthly: input.request.minMonthly, windowDays: input.request.windowDays };
+  return s;
 }
 
 export const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;

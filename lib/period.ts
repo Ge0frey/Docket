@@ -1,4 +1,7 @@
 // Statement periods are whole UTC days, inclusive.
+
+/** CoinGecko's Solana wallet transfers (USDC/USDT receipts) start on this day. */
+export const TOKEN_HISTORY_FROM = "2026-10-13";
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function periodBounds(from: string, to: string): { fromMs: number; toMs: number } {

@@ -31,6 +31,6 @@ export function payerSentence(p: Statement["payers"][number], reader: boolean): 
   const who = reader ? "this wallet" : "you";
   const funded = p.fundedByWallet
     ? `${reader ? "This wallet has" : "You have"} sent funds to this payer.`
-    : `${reader ? "This wallet" : "You"} never sent funds to this payer.`;
+    : "No funds sent to this payer in the last 180 days.";
   return `${payerName(p)} ${recipientsText(p.distinctRecipients, p.recipientsCapped)} and paid ${who} ${cadenceText(p.paymentsToWallet, p.medianDaysBetween)}. ${funded}`;
 }

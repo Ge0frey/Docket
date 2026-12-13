@@ -6,6 +6,7 @@ import {
   isCurrency, medianDaysBetween, valueLine, type Statement,
 } from "./statement";
 import { validPeriod, periodBounds } from "./period";
+import { LABEL_MAX, REQUEST_ID_RE, cleanLabel, isWindow, periodDays } from "./request";
 
 const ISO_SEC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const DEC = /^\d+\.\d+$/;
@@ -76,6 +77,18 @@ export function checkStatementShape(input: unknown): ShapeResult {
     listed.add(p.address);
   }
   if (listed.size !== payerAddrs.size) return bad("payer list doesn't match the receipts");
+
+  if ("request" in s) {
+    const q = s.request;
+    if (!isObj(q)) return bad("invalid request");
+    const keys = Object.keys(q).sort().join(",");
+    if (keys !== "id,label,minMonthly,windowDays") return bad("invalid request");
+    if (typeof q.id !== "string" || !REQUEST_ID_RE.test(q.id)) return bad("invalid request");
+    if (typeof q.label !== "string" || q.label.length > LABEL_MAX || cleanLabel(q.label) !== q.label || !q.label) return bad("invalid request label");
+    if (typeof q.minMonthly !== "string" || !DEC.test(q.minMonthly) || fixed(q.minMonthly, VALUE_SCALE) !== q.minMonthly) return bad("invalid request minimum");
+    if (!isWindow(q.windowDays)) return bad("invalid request window");
+    if (periodDays(s.period as { from: string; to: string }) !== q.windowDays) return bad("period doesn't match the request");
+  }
   return { ok: true, statement: s as unknown as Statement };
 }
 

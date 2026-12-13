@@ -72,3 +72,24 @@ export function priceString(p: number): string {
   if (!Number.isFinite(p) || p < 0) throw new Error("bad price");
   return p.toFixed(8);
 }
+
+/** Compares two decimals exactly: -1, 0 or 1. */
+export function cmpDec(a: string, b: string): number {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  const scale = Math.max(x.scale, y.scale);
+  const u = rescale(x, scale).units;
+  const v = rescale(y, scale).units;
+  return u < v ? -1 : u > v ? 1 : 0;
+}
+
+/** a ÷ n for a positive whole n, at a fixed scale, rounding half away from zero. */
+export function divInt(a: string, n: number, scale: number): string {
+  if (!Number.isInteger(n) || n <= 0) throw new Error("divisor must be a positive whole number");
+  const units = rescale(parseDec(a), scale).units;
+  const d = BigInt(n);
+  const q = units / d;
+  const r = units % d;
+  const bump = (r < 0n ? -r : r) * 2n >= d ? (units < 0n ? -1n : 1n) : 0n;
+  return formatDec({ units: q + bump, scale });
+}

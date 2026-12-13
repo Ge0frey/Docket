@@ -6,6 +6,7 @@ import { CURRENCIES, type Anchor, type Statement } from "./statement";
 import { MONTHS, monthsIn, periodLabel } from "./period";
 import { group, payment } from "./format";
 import { payerSentence } from "./statement-text";
+import { requirementResult } from "./request";
 
 const A4: [number, number] = [595.28, 841.89];
 const M = 48;
@@ -85,6 +86,20 @@ export async function buildStatementPdf(s: Statement, anchor: Anchor, verifyUrl:
   y -= 16;
   text(`${s.totals.count} payment${s.totals.count === 1 ? "" : "s"}`, 10, font, MUTED);
   y -= 28;
+
+  // F16: the request this statement answers, and whether it meets it. Worded so "Compare a copy"
+  // never reads it as a receipt line or the total.
+  if (s.request) {
+    const r = requirementResult(s.period, s.receipts, s.request);
+    const line =
+      `Answers the request "${s.request.label.replace(/#/g, "No. ")}": at least ${pdfMoney(s.request.minMonthly, s)} a month over the last ${s.request.windowDays} days. ` +
+      `Average ${pdfMoney(r.average, s)} per 30 days: ${r.meets ? "meets it" : "doesn't meet it"} (Docket's analysis).`;
+    for (const ln of wrap(line, bold, 9.5, A4[0] - 2 * M)) {
+      text(ln, 9.5, bold);
+      y -= 12.5;
+    }
+    y -= 14;
+  }
 
   // Payday wall: one dot per day, a sun dot with its date for each day a receipt landed.
   y = drawWall(page, font, bold, s, y);
