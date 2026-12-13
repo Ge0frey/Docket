@@ -1,13 +1,14 @@
 "use client";
-// SC1 actions: connect (F1), preview any address (F11).
+// SC1 and SC9 actions: connect (F1), preview any address (F11); on SC9 they answer a request (F16).
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectWallet } from "./ConnectWallet";
 import { useDraft } from "@/lib/client/draft";
 import { localeCurrency } from "@/lib/format";
 import { SOLANA_ADDRESS_RE } from "@/lib/statement";
+import type { IncomeRequest } from "@/lib/request";
 
-export function HomeActions() {
+export function HomeActions({ request = null }: { request?: IncomeRequest | null }) {
   const router = useRouter();
   const { start } = useDraft();
   const [address, setAddress] = useState("");
@@ -15,10 +16,10 @@ export function HomeActions() {
 
   const onConnected = useCallback(
     (addr: string) => {
-      start(addr, "wallet", localeCurrency(navigator.language));
+      start(addr, "wallet", localeCurrency(navigator.language), request);
       router.push("/receipts");
     },
-    [router, start],
+    [router, start, request],
   );
 
   const preview = (e: React.FormEvent) => {
@@ -30,7 +31,7 @@ export function HomeActions() {
       return;
     }
     setInvalid(false);
-    start(v, "preview", localeCurrency(navigator.language));
+    start(v, "preview", localeCurrency(navigator.language), request);
     router.push("/receipts");
   };
 

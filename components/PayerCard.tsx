@@ -47,7 +47,7 @@ export function PayerFacts({ p, reader }: { p: PayerCardData; reader?: boolean }
         (p.fundedByWallet ? (
           <li className="is-bad"><span className="dot dot--bad" aria-hidden="true" /><span>{You} {reader ? "has" : "have"} sent funds to this payer</span></li>
         ) : (
-          <li><span className="dot" aria-hidden="true" /><span>{You} never sent funds to this payer</span></li>
+          <li><span className="dot" aria-hidden="true" /><span>No funds sent to this payer in the last 180 days</span></li>
         ))}
     </ul>
   );
