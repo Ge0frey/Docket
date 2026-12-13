@@ -3,6 +3,8 @@
 // are income, payer labels, and what the server returned. Kept in sessionStorage so a refresh keeps it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Currency, RawReceipt } from "@/lib/statement";
+import type { SpamFlag } from "@/lib/spam";
+import { requestPeriod, type IncomeRequest } from "@/lib/request";
 import { lastMonths } from "@/lib/period";
 
 export interface ValuedLine {
@@ -28,6 +30,8 @@ export interface ReceiptsCoverage {
 
 export interface DraftState {
   address: string | null;
+  /** The income request being answered (F16); it fixes the period and currency. */
+  request: IncomeRequest | null;
   mode: "wallet" | "preview";
   months: 3 | 6 | 12;
   period: { from: string; to: string };
@@ -40,6 +44,10 @@ export interface DraftState {
   coverage: ReceiptsCoverage | null;
   /** keyed by receiptKey */
   values: Record<string, ValuedLine | null>;
+  /** receipts that look like spam, keyed by receiptKey (F15) */
+  flags: Record<string, SpamFlag>;
+  /** true when the lookalike check couldn't run (only dust was checked) */
+  flagsPartial: boolean;
   selected: Record<string, boolean>;
   labels: Record<string, string>;
   payerFacts: Record<string, PayerFacts>;
@@ -52,6 +60,7 @@ const KEY = "docket:draft";
 function initial(): DraftState {
   return {
     address: null,
+    request: null,
     mode: "wallet",
     months: 3,
     period: lastMonths(3),
@@ -61,6 +70,8 @@ function initial(): DraftState {
     valuedIn: null,
     coverage: null,
     values: {},
+    flags: {},
+    flagsPartial: false,
     selected: {},
     labels: {},
     payerFacts: {},
@@ -71,7 +82,7 @@ interface DraftApi {
   draft: DraftState;
   ready: boolean;
   update: (patch: Partial<DraftState> | ((d: DraftState) => Partial<DraftState>)) => void;
-  start: (address: string, mode: "wallet" | "preview", currency: Currency) => void;
+  start: (address: string, mode: "wallet" | "preview", currency: Currency, request?: IncomeRequest | null) => void;
   reset: () => void;
 }
 
@@ -98,7 +109,7 @@ export function DraftProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Too large for session storage (very busy wallets): keep choices, refetch receipts after a refresh.
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({ ...draft, receipts: null, receiptsKey: null, values: {}, valuedIn: null, coverage: null }));
+        sessionStorage.setItem(KEY, JSON.stringify({ ...draft, receipts: null, receiptsKey: null, values: {}, flags: {}, valuedIn: null, coverage: null }));
       } catch {
         sessionStorage.removeItem(KEY);
       }
@@ -109,9 +120,13 @@ export function DraftProvider({ children }: { children: React.ReactNode }) {
     setDraft((d) => ({ ...d, ...(typeof patch === "function" ? patch(d) : patch) }));
   }, []);
 
-  const start = useCallback<DraftApi["start"]>((address, mode, currency) => {
+  const start = useCallback<DraftApi["start"]>((address, mode, currency, request = null) => {
     setDraft((d) =>
-      d.address === address && d.mode === mode ? d : { ...initial(), address, mode, currency },
+      d.address === address && d.mode === mode && (d.request?.id ?? null) === (request?.id ?? null)
+        ? d
+        : request
+          ? { ...initial(), address, mode, request, currency: request.currency, period: requestPeriod(request.windowDays) }
+          : { ...initial(), address, mode, currency },
     );
   }, []);
 

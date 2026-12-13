@@ -4,12 +4,16 @@ import { add } from "@/lib/decimal";
 import { monthsIn } from "@/lib/period";
 import { buildStatement, medianDaysBetween, VALUE_SCALE, type PayerCheck, type RawReceipt, type Statement } from "@/lib/statement";
 import { receiptKey, type DraftState, type ValuedLine } from "./draft";
+import type { SpamFlag } from "@/lib/spam";
+import { statementRequest } from "@/lib/request";
 
 export interface Row {
   key: string;
   receipt: RawReceipt;
   valued: ValuedLine | null | undefined; // undefined = not valued yet; null = no price for this hour
   ticked: boolean;
+  /** set when the receipt looks like spam (F15) */
+  flag: SpamFlag | null;
 }
 
 export interface PayerSummary {
@@ -24,7 +28,7 @@ export function rowsOf(d: DraftState): Row[] {
   return (d.receipts ?? []).map((r) => {
     const key = receiptKey(r);
     const valued = key in d.values ? d.values[key] : undefined;
-    return { key, receipt: r, valued, ticked: !!d.selected[key] && !!valued };
+    return { key, receipt: r, valued, ticked: !!d.selected[key] && !!valued, flag: d.flags?.[key] ?? null };
   });
 }
 
@@ -89,5 +93,7 @@ export function statementFrom(d: DraftState, issuedAt: string): Statement | null
       value: r.valued.value,
     })),
     payers,
+    // F16: only set when answering a request; never null, so other statements hash as before.
+    request: d.request ? statementRequest(d.request) : undefined,
   });
 }
