@@ -2,9 +2,11 @@
 // they're paid to (or previews an address). The request fixes the period and the currency.
 import Link from "next/link";
 import { HomeActions } from "@/components/HomeActions";
+import { SiteHeader } from "@/components/SiteHeader";
 import { loadRequest } from "@/lib/server/requests";
 import { CURRENCIES } from "@/lib/statement";
-import { requirementPhrase, type IncomeRequest } from "@/lib/request";
+import { type IncomeRequest } from "@/lib/request";
+import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -20,36 +22,40 @@ export default async function AnswerPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <header className="wl-nav band">
-        <Link className="wordmark" href="/">Docket</Link>
-      </header>
+      <SiteHeader context="Income request" />
       <main id="content">
-        <section className="wl-hero band">
-          <div className="home">
-            {request ? (
-              <>
-                <h1 className="home__lead semi">&ldquo;{request.label}&rdquo; asks you for proof of income</h1>
-                <p className="semi">
-                  {requirementPhrase(request, request.currency).replace(/^at least/, "At least")}, in {request.currency.toUpperCase()} ({CURRENCIES[request.currency].name}).
+        <section className={`hero hero--answer band${request ? "" : " hero--solo"}`}>
+          {request ? (
+            <>
+              <div className="hero__figure">
+                <p className="wl-total cond">{money(request.minMonthly, request.currency)}</p>
+                <p className="hero__cap">
+                  At least this a month, judged as the average per 30 days over the last {request.windowDays} days, in{" "}
+                  {request.currency.toUpperCase()} ({CURRENCIES[request.currency].name}).
                 </p>
-                <p>
+              </div>
+              <div className="hero__copy">
+                <h1 className="hero__title semi">&ldquo;{request.label}&rdquo; asks you for proof of income</h1>
+                <p className="hero__lead">
                   Connect the wallet you&apos;re paid to. Docket lists the USDC, USDT and SOL it received in the last {request.windowDays} days
                   and values each payment in {request.currency.toUpperCase()} at the hour it arrived. You tick which are income. Nothing is
                   shared until you issue the statement.
                 </p>
                 <HomeActions request={request} />
-              </>
-            ) : (
+              </div>
+            </>
+          ) : (
+            <div className="hero__copy">
               <div className="state-msg">
                 <p className="state-msg__line">{failed ? "Couldn't load the request: storage unavailable." : "No request with this code."}</p>
                 <p>{failed ? "Refresh the page to try again." : "Check the link you were sent."}</p>
                 <Link className="btn btn--secondary" href="/">Go to Docket</Link>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </main>
-      <footer className="wl-close">
+      <footer className="site-footer site-footer--slim">
         <p className="attribution">Data by CoinGecko API · Anchored on Solana devnet (MVP)</p>
       </footer>
     </>

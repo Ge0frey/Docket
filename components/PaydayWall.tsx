@@ -50,7 +50,7 @@ export function PaydayWall({ from, to, days, variant, label, landing, live, mont
           <div className="wall__month" key={ym}>
             <p className="wall__name">{MONTHS[m]}</p>
             <div className="wall__days">{cells}</div>
-            {variant === "full" && <p className="wall__amt">{monthTotals?.[ym] ?? "—"}</p>}
+            {variant === "full" && <p className={`wall__amt${monthTotals?.[ym] ? "" : " is-none"}`}>{monthTotals?.[ym] ?? "—"}</p>}
           </div>
         );
       })}

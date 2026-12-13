@@ -11,7 +11,7 @@ import { useDraft, receiptKey, type PayerFacts as Facts, type ReceiptsCoverage, 
 import { api, ApiError, SOURCE_LABEL } from "@/lib/client/api";
 import { monthlySubtotals, payersOf, rowsOf, tickedRows, totalOfRows } from "@/lib/client/selection";
 import { CURRENCIES, CURRENCY_CODES, type Currency, type RawReceipt } from "@/lib/statement";
-import { lastMonths } from "@/lib/period";
+import { lastMonths, periodLabel } from "@/lib/period";
 import { dateTime, explorerTx, longDate, money, payment, shortAddr } from "@/lib/format";
 import { flagReason, isFlagged, type SpamFlag } from "@/lib/spam";
 import { add } from "@/lib/decimal";
@@ -210,6 +210,8 @@ export default function ReceiptsPage() {
   const cur = draft.currency;
   const busy = phase === "finding" || phase === "valuing";
   const hasRows = rows.length > 0;
+  const showFigure = hasRows && phase !== "finding";
+  const monthTotals = Object.fromEntries(subtotals.map((m) => [m.ym, money(m.value, cur)]));
   const allPayersChecked = payers.every((p) => draft.payerFacts[p.address]);
   const canContinue = ticked.length > 0 && allPayersChecked && !busy;
   const coverage = draft.coverage;
@@ -239,7 +241,7 @@ export default function ReceiptsPage() {
           </td>
           <td>
             {dateTime(r.receipt.blockTime)}
-            <a href={explorerTx(r.receipt.txHash, "mainnet")} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+            <a className="ledger__sub" href={explorerTx(r.receipt.txHash, "mainnet")} target="_blank" rel="noreferrer">
               Explorer<span className="sr-only"> (opens in a new tab)</span>
             </a>
           </td>
@@ -269,263 +271,295 @@ export default function ReceiptsPage() {
   return (
     <>
       <AppBar step="receipts" />
-      <main id="content" className="page">
-        <div className="controls">
-          {draft.request ? (
-            <div className="request-banner">
-              <p>
-                <b>Answering &ldquo;{draft.request.label}&rdquo;</b>: {requirementPhrase(draft.request, draft.request.currency)}.
-              </p>
-              <p className="muted">
-                Last {draft.request.windowDays} days in {draft.request.currency.toUpperCase()}: the request sets the period and the currency.
+      <main id="content">
+        <section className={`hero hero--app band${showFigure ? "" : " hero--solo"}`} aria-labelledby="page-h1">
+          {showFigure && (
+            <div className="hero__figure">
+              <p className="wl-total cond">{money(total, cur)}</p>
+              <p className="hero__cap">
+                {ticked.length} of {rows.length} payment{rows.length === 1 ? "" : "s"} ticked · {periodLabel(draft.period.from, draft.period.to)} · valued in {cur.toUpperCase()} at the hour each arrived
               </p>
             </div>
-          ) : (
-            <>
-            <label>
-              Period
-              <select className="input" value={draft.months} onChange={(e) => setMonths(Number(e.target.value) as 3 | 6 | 12)} disabled={busy}>
-                <option value={3}>Last 3 months</option>
-                <option value={6}>Last 6 months</option>
-                <option value={12}>Last 12 months</option>
-              </select>
-            </label>
-            <label>
-              Currency
-              <select className="input" value={cur} onChange={(e) => { setValueError(false); update({ currency: e.target.value as Currency }); }} disabled={busy}>
-                {CURRENCY_CODES.map((c) => (
-                  <option key={c} value={c}>{c.toUpperCase()} {CURRENCIES[c].symbol}</option>
-                ))}
-              </select>
-            </label>
-            </>
           )}
-
-          {coverage && (
-            <p className={`coverage${solShort || cgShort || coverage.cgCapped ? " is-warn" : ""}`}>
-              {coverage.cgFrom
-                ? cgShort
-                  ? coverage.cgCapped
-                    ? `USDC and USDT records from ${longDate(coverage.cgFrom)} only: this wallet has more than Docket can list (CoinGecko transfers)`
-                    : `USDC and USDT records available from ${longDate(coverage.cgFrom)} (CoinGecko transfers)`
-                  : `CoinGecko transfers from ${longDate(coverage.cgFrom)}`
-                : "CoinGecko transfers unavailable"}
-              {" · "}
-              {solShort
-                ? `SOL records available from ${longDate(coverage.solOldest!)} (Solana RPC, last ${coverage.solScanLimit} transactions)`
-                : `SOL via Solana RPC, last ${coverage.solScanLimit} transactions`}
-
+          <div className="hero__copy">
+            <h1 id="page-h1" className="hero__title semi">Choose your income</h1>
+            <p className="hero__lead">
+              Tick the payments that are income. Each one is valued in {cur.toUpperCase()} at the hour it arrived.
             </p>
-          )}
-        </div>
-
-        <div aria-live="polite">
-          {phase === "finding" && (
-            <div className="state-msg">
-              <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Finding your receipts…</p>
-              <div className="skeleton" aria-hidden="true"><span /><span /><span /><span /></div>
-            </div>
-          )}
-          {phase === "valuing" && (
-            <div className="state-msg">
-              <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Valuing in {cur.toUpperCase()}…</p>
-            </div>
-          )}
-          {busy && slow && (
-            <div className="state-msg" style={{ paddingTop: 0 }}>
-              <p>Still working — large wallets take longer</p>
-              <button type="button" className="btn btn--secondary" onClick={() => abort.current?.abort()}>Cancel</button>
-            </div>
-          )}
-          {phase === "cancelled" && (
-            <div className="state-msg">
-              <p className="state-msg__line">Stopped. Nothing was loaded.</p>
-              <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Try again</button>
-            </div>
-          )}
-          {phase === "failed" && (
-            <div className="state-msg state-msg--error">
-              <p className="state-msg__line">Your receipts couldn&apos;t load.</p>
-              {sourceErrors.length ? (
-                <ul>{sourceErrors.map((e) => <li key={e.source}>{SOURCE_LABEL[e.source] ?? e.error}</li>)}</ul>
+            <div className="controls">
+              {draft.request ? (
+                <div className="request-banner">
+                  <p>
+                    <b>Answering &ldquo;{draft.request.label}&rdquo;</b>: {requirementPhrase(draft.request, draft.request.currency)}.
+                  </p>
+                  <p className="muted">
+                    Last {draft.request.windowDays} days in {draft.request.currency.toUpperCase()}: the request sets the period and the currency.
+                  </p>
+                </div>
               ) : (
-                <p>{failMsg}</p>
+                <>
+                <label>
+                  Period
+                  <select className="input" value={draft.months} onChange={(e) => setMonths(Number(e.target.value) as 3 | 6 | 12)} disabled={busy}>
+                    <option value={3}>Last 3 months</option>
+                    <option value={6}>Last 6 months</option>
+                    <option value={12}>Last 12 months</option>
+                  </select>
+                </label>
+                <label>
+                  Currency
+                  <select className="input" value={cur} onChange={(e) => { setValueError(false); update({ currency: e.target.value as Currency }); }} disabled={busy}>
+                    {CURRENCY_CODES.map((c) => (
+                      <option key={c} value={c}>{c.toUpperCase()} {CURRENCIES[c].symbol}</option>
+                    ))}
+                  </select>
+                </label>
+                </>
               )}
-              <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Retry</button>
             </div>
-          )}
-          {phase !== "failed" && sourceErrors.map((e) => (
-            <div key={e.source} className="state-msg state-msg--error">
-              <p className="state-msg__line">{SOURCE_LABEL[e.source] ?? `${e.source} couldn't load`}</p>
-              <p>The other receipts are still here.</p>
-              <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Retry</button>
-            </div>
-          ))}
-          {valueError && (
-            <div className="state-msg state-msg--error">
-              <p className="state-msg__line">Prices couldn&apos;t load from CoinGecko.</p>
-              <button type="button" className="btn btn--secondary" onClick={() => draft.receipts && void value(draft.receipts, cur, new AbortController().signal)}>Retry</button>
-            </div>
-          )}
-          {phase === "done" && !hasRows && sourceErrors.length < 2 && (
-            <div className="state-msg">
-              <p className="state-msg__line">No USDC, USDT or SOL arrived in this period</p>
-              {draft.months < 12 && !draft.request && <button type="button" className="btn btn--secondary" onClick={() => setMonths(12)}>Try a longer period</button>}
-            </div>
-          )}
-        </div>
-
-        {hasRows && phase !== "finding" && (
-          <div className="receipts">
-            <div className="wallstrip band">
+            {coverage && (
+              <p className={`coverage${solShort || cgShort || coverage.cgCapped ? " is-warn" : ""}`}>
+                {coverage.cgFrom
+                  ? cgShort
+                    ? coverage.cgCapped
+                      ? `USDC and USDT records from ${longDate(coverage.cgFrom)} only: this wallet has more than Docket can list (CoinGecko transfers)`
+                      : `USDC and USDT records available from ${longDate(coverage.cgFrom)} (CoinGecko transfers)`
+                    : `CoinGecko transfers from ${longDate(coverage.cgFrom)}`
+                  : "CoinGecko transfers unavailable"}
+                {" · "}
+                {solShort
+                  ? `SOL records available from ${longDate(coverage.solOldest!)} (Solana RPC, last ${coverage.solScanLimit} transactions)`
+                  : `SOL via Solana RPC, last ${coverage.solScanLimit} transactions`}
+              </p>
+            )}
+          </div>
+          {showFigure && (
+            <div className="hero__wall">
               <PaydayWall
                 from={draft.period.from}
                 to={draft.period.to}
-                variant="strip"
+                variant="full"
                 live
+                monthTotals={monthTotals}
                 label={`Ticked payments by day: ${ticked.length} payment${ticked.length === 1 ? "" : "s"}`}
                 days={ticked.map((r) => ({ date: r.receipt.blockTime.slice(0, 10), state: "paid" as const }))}
               />
+              <p className="wall-legend">A payment you ticked, on the day it landed. It redraws as you tick.</p>
             </div>
-            <div className="receipts__main">
-              <div className="table-wrap">
-                <table className="ledger ledger--pick">
-                  <caption className="sr-only">Incoming payments; tick the ones that are income</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Income</th>
-                      <th scope="col">Received (UTC)</th>
-                      <th scope="col" className="num">Payment</th>
-                      <th scope="col">From</th>
-                      <th scope="col" className="num">Value {CURRENCIES[cur].symbol}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mainRows.slice(0, shown).map((r) => ledgerRow(r))}
-                    {mainRows.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="muted">Every transfer in this period looks like spam. Check the set-aside group below.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={4}>{ticked.length} of {rows.length} ticked</td>
-                      <td className="num footed">{money(total, cur)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+          )}
+        </section>
+
+        <div className="page">
+          <div aria-live="polite">
+            {phase === "finding" && (
+              <div className="state-msg">
+                <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Finding your receipts…</p>
+                <div className="skeleton" aria-hidden="true"><span /><span /><span /><span /></div>
               </div>
-              {mainRows.length > shown && (
-                <p className="more-rows">
-                  Showing {shown.toLocaleString("en-US")} of {mainRows.length.toLocaleString("en-US")} receipts.{" "}
-                  <button type="button" className="btn btn--secondary btn--small" onClick={() => setShown((n) => n + PAGE)}>
-                    Show {Math.min(PAGE, mainRows.length - shown)} more
-                  </button>
-                </p>
-              )}
-              {asideRows.length > 0 && (
-                <details className="set-aside" open={asideOpen} onToggle={(e) => setAsideOpen((e.target as HTMLDetailsElement).open)}>
-                  <summary>
-                    Set aside: {asideRows.length} transfer{asideRows.length === 1 ? "" : "s"} that look{asideRows.length === 1 ? "s" : ""} like spam
-                    {asideValued && (
-                      <span className="muted">
-                        {" "}
-                        ({Number(asideWorth) === 0 ? `worth less than ${money("0.01", cur)} in total` : `worth ${money(asideWorth, cur)} in total`})
-                      </span>
-                    )}
-                  </summary>
-                  <p className="muted">
-                    Tiny transfers and payers whose address imitates one you know are often spam, sent so the address gets copied by mistake. Tick one only if it really is income.
-                  </p>
-                  {asideOpen && (
-                  <div className="table-wrap">
-                    <table className="ledger ledger--pick">
-                      <caption className="sr-only">Transfers that look like spam; tick one only if it is income</caption>
-                      <thead>
+            )}
+            {phase === "valuing" && (
+              <div className="state-msg">
+                <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Valuing in {cur.toUpperCase()}…</p>
+              </div>
+            )}
+            {busy && slow && (
+              <div className="state-msg state-msg--flush">
+                <p>Still working — large wallets take longer</p>
+                <button type="button" className="btn btn--secondary" onClick={() => abort.current?.abort()}>Cancel</button>
+              </div>
+            )}
+            {phase === "cancelled" && (
+              <div className="state-msg">
+                <p className="state-msg__line">Stopped. Nothing was loaded.</p>
+                <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Try again</button>
+              </div>
+            )}
+            {phase === "failed" && (
+              <div className="state-msg state-msg--error">
+                <p className="state-msg__line">Your receipts couldn&apos;t load.</p>
+                {sourceErrors.length ? (
+                  <ul>{sourceErrors.map((e) => <li key={e.source}>{SOURCE_LABEL[e.source] ?? e.error}</li>)}</ul>
+                ) : (
+                  <p>{failMsg}</p>
+                )}
+                <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Retry</button>
+              </div>
+            )}
+            {phase !== "failed" && sourceErrors.map((e) => (
+              <div key={e.source} className="state-msg state-msg--error">
+                <p className="state-msg__line">{SOURCE_LABEL[e.source] ?? `${e.source} couldn't load`}</p>
+                <p>The other receipts are still here.</p>
+                <button type="button" className="btn btn--secondary" onClick={() => { loadedKey.current = null; void load(); }}>Retry</button>
+              </div>
+            ))}
+            {valueError && (
+              <div className="state-msg state-msg--error">
+                <p className="state-msg__line">Prices couldn&apos;t load from CoinGecko.</p>
+                <button type="button" className="btn btn--secondary" onClick={() => draft.receipts && void value(draft.receipts, cur, new AbortController().signal)}>Retry</button>
+              </div>
+            )}
+            {phase === "done" && !hasRows && sourceErrors.length < 2 && (
+              <div className="state-msg">
+                <p className="state-msg__line">No USDC, USDT or SOL arrived in this period</p>
+                {draft.months < 12 && !draft.request && <button type="button" className="btn btn--secondary" onClick={() => setMonths(12)}>Try a longer period</button>}
+              </div>
+            )}
+          </div>
+
+          {hasRows && phase !== "finding" && (
+            <div className="receipts">
+              <div className="receipts__main">
+                <div className="table-wrap">
+                  <table className="ledger ledger--pick">
+                    <caption className="sr-only">Incoming payments; tick the ones that are income</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Income</th>
+                        <th scope="col">Received (UTC)</th>
+                        <th scope="col" className="num">Payment</th>
+                        <th scope="col">From</th>
+                        <th scope="col" className="num">Value {CURRENCIES[cur].symbol}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mainRows.slice(0, shown).map((r) => ledgerRow(r))}
+                      {mainRows.length === 0 && (
                         <tr>
-                          <th scope="col">Income</th>
-                          <th scope="col">Received (UTC)</th>
-                          <th scope="col" className="num">Payment</th>
-                          <th scope="col">From</th>
-                          <th scope="col" className="num">Value {CURRENCIES[cur].symbol}</th>
+                          <td colSpan={5} className="muted">Every transfer in this period looks like spam. Check the set-aside group below.</td>
                         </tr>
-                      </thead>
-                      <tbody>{asideRows.map((r) => ledgerRow(r))}</tbody>
-                    </table>
-                  </div>
-                  )}
-                  <p className="label-analysis">Docket&apos;s analysis</p>
-                </details>
-              )}
-              {draft.flagsPartial && (
-                <p className="note">The lookalike check was skipped: the addresses this wallet has paid couldn&apos;t load. Only dust was checked.</p>
-              )}
-              {rows.some((r) => r.valued === null) && (
-                <p className="note">Receipts marked <b>No price for this hour</b> are left out of the totals.</p>
-              )}
-              {requirement && draft.request && (
-                <RequirementPanel result={requirement} request={statementRequest(draft.request)} currency={draft.request.currency} viewer="earner" />
-              )}
-              <dl className="subtotals" aria-label="Monthly subtotals">
-                {subtotals.map((s) => (
-                  <div key={s.ym}>
-                    <dt>{s.label}</dt>
-                    <dd>{money(s.value, cur)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <aside className="payers" aria-label="Payer checks">
-              {payers.length === 0 && <p className="muted">Tick a receipt to see its payer check.</p>}
-              {payers.map((p) => {
-                const f = draft.payerFacts[p.address];
-                const st = payerState[p.address];
-                return (
-                  <article className="payer" key={p.address}>
-                    <h3>
-                      {payerName(p)}
-                      {p.label.trim() && (
-                        <>
-                          {" "}
-                          <code className="mono">{shortAddr(p.address)}</code>
-                        </>
                       )}
-                    </h3>
-                    <Cadence p={p} />
-                    <label className="payer__label">
-                      Label
-                      <input
-                        className="input"
-                        value={draft.labels[p.address] ?? ""}
-                        placeholder="Who paid you"
-                        maxLength={60}
-                        onChange={(e) => update((d) => ({ labels: { ...d.labels, [p.address]: e.target.value } }))}
-                      />
-                    </label>
-                    {f ? (
-                      <PayerFacts p={{ ...p, ...f }} />
-                    ) : st === "error" ? (
-                      <div>
-                        <p className="inline-error">Payer check couldn&apos;t load</p>
-                        <button type="button" className="btn btn--secondary btn--small" onClick={() => void checkPayer(p.address)}>Retry</button>
-                      </div>
-                    ) : (
-                      <p className="muted"><span className="pulse" aria-hidden="true" style={{ display: "inline-block", marginRight: 8 }} />Checking this payer…</p>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={4}>{ticked.length} of {rows.length} ticked</td>
+                        <td className="num footed">{money(total, cur)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                {mainRows.length > shown && (
+                  <p className="more-rows">
+                    Showing {shown.toLocaleString("en-US")} of {mainRows.length.toLocaleString("en-US")} receipts.{" "}
+                    <button type="button" className="btn btn--secondary btn--small" onClick={() => setShown((n) => n + PAGE)}>
+                      Show {Math.min(PAGE, mainRows.length - shown)} more
+                    </button>
+                  </p>
+                )}
+                {asideRows.length > 0 && (
+                  <details className="set-aside" open={asideOpen} onToggle={(e) => setAsideOpen((e.target as HTMLDetailsElement).open)}>
+                    <summary>
+                      Set aside: {asideRows.length} transfer{asideRows.length === 1 ? "" : "s"} that look{asideRows.length === 1 ? "s" : ""} like spam
+                      {asideValued && (
+                        <span className="muted">
+                          {" "}
+                          ({Number(asideWorth) === 0 ? `worth less than ${money("0.01", cur)} in total` : `worth ${money(asideWorth, cur)} in total`})
+                        </span>
+                      )}
+                    </summary>
+                    <p className="muted">
+                      Tiny transfers and payers whose address imitates one you know are often spam, sent so the address gets copied by mistake. Tick one only if it really is income.
+                    </p>
+                    {asideOpen && (
+                    <div className="table-wrap">
+                      <table className="ledger ledger--pick">
+                        <caption className="sr-only">Transfers that look like spam; tick one only if it is income</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Income</th>
+                            <th scope="col">Received (UTC)</th>
+                            <th scope="col" className="num">Payment</th>
+                            <th scope="col">From</th>
+                            <th scope="col" className="num">Value {CURRENCIES[cur].symbol}</th>
+                          </tr>
+                        </thead>
+                        <tbody>{asideRows.map((r) => ledgerRow(r))}</tbody>
+                      </table>
+                    </div>
                     )}
                     <p className="label-analysis">Docket&apos;s analysis</p>
-                  </article>
-                );
-              })}
-            </aside>
-            <div className="bar-actions">
-              <Attribution />
-              <button type="button" className="btn btn--primary" disabled={!canContinue} onClick={() => router.push("/review")}>
-                Continue to review
-              </button>
+                  </details>
+                )}
+                {draft.flagsPartial && (
+                  <p className="note">The lookalike check was skipped: the addresses this wallet has paid couldn&apos;t load. Only dust was checked.</p>
+                )}
+                {rows.some((r) => r.valued === null) && (
+                  <p className="note">Receipts marked <b>No price for this hour</b> are left out of the totals.</p>
+                )}
+                {requirement && draft.request && (
+                  <RequirementPanel result={requirement} request={statementRequest(draft.request)} currency={draft.request.currency} viewer="earner" />
+                )}
+                <dl className="sr-only" aria-label="Monthly subtotals">
+                  {subtotals.map((s) => (
+                    <div key={s.ym}>
+                      <dt>{s.label}</dt>
+                      <dd>{money(s.value, cur)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <Attribution />
+              </div>
+              <aside className="payers" aria-label="Payer checks">
+                <h2 className="section-title">Payers</h2>
+                {payers.length === 0 && <p className="muted">Tick a receipt to see its payer check.</p>}
+                {payers.map((p) => {
+                  const f = draft.payerFacts[p.address];
+                  const st = payerState[p.address];
+                  return (
+                    <article className="payer" key={p.address}>
+                      <h3>
+                        {payerName(p)}
+                        {p.label.trim() && (
+                          <>
+                            {" "}
+                            <code className="mono">{shortAddr(p.address)}</code>
+                          </>
+                        )}
+                      </h3>
+                      <Cadence p={p} />
+                      <label className="payer__label">
+                        Label
+                        <input
+                          className="input"
+                          value={draft.labels[p.address] ?? ""}
+                          placeholder="Who paid you"
+                          maxLength={60}
+                          onChange={(e) => update((d) => ({ labels: { ...d.labels, [p.address]: e.target.value } }))}
+                        />
+                      </label>
+                      {f ? (
+                        <PayerFacts p={{ ...p, ...f }} />
+                      ) : st === "error" ? (
+                        <div>
+                          <p className="inline-error">Payer check couldn&apos;t load</p>
+                          <button type="button" className="btn btn--secondary btn--small" onClick={() => void checkPayer(p.address)}>Retry</button>
+                        </div>
+                      ) : (
+                        <p className="muted loading-line"><span className="pulse" aria-hidden="true" />Checking this payer…</p>
+                      )}
+                      <p className="label-analysis">Docket&apos;s analysis</p>
+                    </article>
+                  );
+                })}
+              </aside>
+              <div className="bar-actions">
+                <div className="bar-actions__summary">
+                  <p className="bar-actions__total">
+                    <span className="cond">{money(total, cur)}</span>
+                    <span className="muted">{ticked.length} of {rows.length} ticked</span>
+                  </p>
+                  {!canContinue && (
+                    <p className="bar-actions__hint">
+                      {busy ? "Still loading receipts…" : ticked.length === 0 ? "Tick at least one receipt to continue." : "Waiting for payer checks…"}
+                    </p>
+                  )}
+                </div>
+                <button type="button" className="btn btn--primary btn--lg" disabled={!canContinue} onClick={() => router.push("/review")}>
+                  Continue to review
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </main>
     </>
   );

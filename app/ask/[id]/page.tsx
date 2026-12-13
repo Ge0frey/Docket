@@ -3,11 +3,12 @@
 // statement has answered it. It never shows a verdict itself: checking happens on the statement's page.
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import { QrCode } from "@/components/QrCode";
 import { api, ApiError } from "@/lib/client/api";
-import { dateTime, longDate } from "@/lib/format";
+import { dateTime, longDate, money } from "@/lib/format";
 import { CURRENCIES } from "@/lib/statement";
-import { requirementPhrase, type IncomeRequest } from "@/lib/request";
+import { type IncomeRequest } from "@/lib/request";
 
 interface Loaded {
   request: IncomeRequest;
@@ -76,11 +77,26 @@ export default function RequestPage({ params }: { params: Promise<{ id: string }
 
   return (
     <>
-      <header className="reader-bar band">
-        <Link className="wordmark" href="/">Docket</Link>
-        <span className="semi">Income request</span>
-      </header>
-      <main id="content" className="page">
+      <SiteHeader context="Income request" />
+      <main id="content">
+        {data && (
+          <section className="hero hero--app band" aria-labelledby="page-h1">
+            <div className="hero__figure">
+              <p className="wl-total cond">{money(data.request.minMonthly, data.request.currency)}</p>
+              <p className="hero__cap">
+                At least this a month, judged as the average per 30 days over the last {data.request.windowDays} days, in{" "}
+                {data.request.currency.toUpperCase()} ({CURRENCIES[data.request.currency].name}) · created {longDate(data.request.createdAt)}
+              </p>
+            </div>
+            <div className="hero__copy">
+              <h1 id="page-h1" className="hero__title semi">&ldquo;{data.request.label}&rdquo;</h1>
+              <p className="hero__lead">
+                Your request for proof of income. Send the link below to the person you&apos;re asking. This page shows their answer as soon as they issue it.
+              </p>
+            </div>
+          </section>
+        )}
+        <div className="page">
         {missing && (
           <div className="state-msg">
             <p className="state-msg__line">No request with this code.</p>
@@ -99,14 +115,9 @@ export default function RequestPage({ params }: { params: Promise<{ id: string }
           </div>
         )}
         {data && (
-          <div className="ask">
-            <h1 className="ask__title semi">&ldquo;{data.request.label}&rdquo;</h1>
-            <p>
-              You asked for {requirementPhrase(data.request, data.request.currency)}, in {data.request.currency.toUpperCase()} ({CURRENCIES[data.request.currency].name}).{" "}
-              <span className="muted">Created {longDate(data.request.createdAt)}.</span>
-            </p>
-
+          <div className="request">
             <div className="status" aria-live="polite">
+              <h2 className="section-title">Status</h2>
               {data.answers.length === 0 ? (
                 <>
                   <p className="state-msg__line">
@@ -132,17 +143,19 @@ export default function RequestPage({ params }: { params: Promise<{ id: string }
               )}
             </div>
 
-            <div className="status">
-              <p><b>Send this link to the person you&apos;re asking</b></p>
-              <p className="linkline">
-                <code className="mono">{link.replace(/^https?:\/\//, "")}</code>{" "}
+            <aside className="status status--share">
+              <h2 className="section-title">Send this link</h2>
+              <p className="muted">Send it to the person you&apos;re asking. It opens a page that tells them what you need.</p>
+              <div className="copyfield">
+                <code className="copyfield__value" title={link}>{link.replace(/^https?:\/\//, "")}</code>
                 <button type="button" className="btn btn--secondary btn--small" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
-              </p>
+              </div>
               {link && <QrCode url={link} caption="Or let them scan this code." />}
               <p className="muted">Keep this page&apos;s address to come back to it.</p>
-            </div>
+            </aside>
           </div>
         )}
+        </div>
       </main>
     </>
   );

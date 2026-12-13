@@ -136,9 +136,20 @@ export default function ReviewPage() {
   return (
     <>
       <AppBar step="review" />
-      <main id="content" className="page">
+      <main id="content">
+        <section className="hero hero--app hero--solo band" aria-labelledby="page-h1">
+          <div className="hero__copy">
+            <h1 id="page-h1" className="hero__title semi">{isPreview ? "Statement preview" : "Review and issue"}</h1>
+            <p className="hero__lead">
+              {isPreview
+                ? "This is the statement readers would see for this address. A preview isn't signed or issued."
+                : "This is exactly what readers will see. Check it, then sign it with your wallet to issue it."}
+            </p>
+          </div>
+        </section>
+        <div className="page">
         <div className="review">
-          <div>
+          <div className="review__doc">
             <StatementBlock s={shown} />
             <Attribution />
           </div>
@@ -147,13 +158,14 @@ export default function ReviewPage() {
               <RequirementPanel result={requirementResult(shown.period, shown.receipts, shown.request)} request={shown.request} currency={shown.currency} viewer="earner" />
             )}
             {isPreview ? (
-              <div className="state-msg" style={{ paddingTop: 0 }}>
+              <div className="state-msg state-msg--flush">
                 <p className="stamp-preview cond">Preview — not issued</p>
                 <p>This statement shows the receipts of <code className="mono">{shortAddr(draft.address)}</code>. It isn&apos;t signed, so there is no PDF or link.</p>
                 <Link className="btn btn--secondary" href="/receipts">Back to receipts</Link>
               </div>
             ) : (
               <>
+                <h2 className="section-title">Issue</h2>
                 {!pending && (
                   <div className="notice">
                     <p><b>Before you issue.</b> Your wallet address and the chosen receipts become public: anyone with the link can see them.</p>
@@ -175,14 +187,14 @@ export default function ReviewPage() {
                 {problem && <ProblemLine problem={problem} />}
 
                 {!walletMatches && !busy && (
-                  <div className="state-msg" style={{ padding: 0 }}>
+                  <div className="state-msg state-msg--flush">
                     <p>Connect the wallet <code className="mono">{shortAddr(draft.address)}</code> to sign.</p>
                     <ConnectWallet className="btn btn--secondary" onConnected={() => undefined} />
                   </div>
                 )}
 
                 {pending && !busy ? (
-                  <div className="state-msg" style={{ padding: 0 }}>
+                  <div className="state-msg state-msg--flush">
                     <p>Your signature is kept. {pending.memoTx ? "The memo is on devnet; saving is left." : "The anchor is left."}</p>
                     <button type="button" className="btn btn--primary" onClick={resume} disabled={!walletMatches && !pending.memoTx}>
                       {pending.memoTx ? "Retry saving" : "Retry anchor"}
@@ -192,7 +204,7 @@ export default function ReviewPage() {
                 ) : (
                   !busy && (
                     <>
-                      <button type="button" className="btn btn--primary" onClick={issue} disabled={!confirmed || !walletMatches || !signMessage}>
+                      <button type="button" className="btn btn--primary btn--lg btn--block" onClick={issue} disabled={!confirmed || !walletMatches || !signMessage}>
                         Issue statement
                       </button>
                       <Link className="act-quiet" href="/receipts">Back to receipts</Link>
@@ -203,6 +215,7 @@ export default function ReviewPage() {
             )}
           </div>
         </div>
+        </div>
       </main>
     </>
   );
@@ -210,7 +223,7 @@ export default function ReviewPage() {
 
 function ProblemLine({ problem }: { problem: Problem }) {
   const line = (title: string, extra?: React.ReactNode) => (
-    <div className="state-msg state-msg--error" style={{ padding: 0 }}>
+    <div className="state-msg state-msg--error state-msg--flush">
       <p className="state-msg__line">{title}</p>
       {extra}
     </div>

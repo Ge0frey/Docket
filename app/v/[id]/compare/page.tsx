@@ -3,6 +3,7 @@
 // with the stored, verified statement.
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Attribution } from "@/components/Attribution";
 import { loadIssued, type Issued } from "@/lib/client/statement";
 import { ApiError } from "@/lib/client/api";
@@ -44,14 +45,21 @@ export default function ComparePage({ params }: { params: Promise<{ id: string }
 
   return (
     <>
-      <header className="reader-bar band">
-        <Link className="wordmark" href="/">Docket</Link>
-        <span className="semi">Compare a copy</span>
-      </header>
-      <main id="content" className="page page--reader">
+      <SiteHeader context="Compare a copy" />
+      <main id="content">
+        <section className="hero hero--app hero--solo band" aria-labelledby="page-h1">
+          <div className="hero__copy">
+            <h1 id="page-h1" className="hero__title semi">Compare your copy</h1>
+            <p className="hero__lead">
+              Check a PDF you were given against the stored record{s ? ` of ${money(s.totals.value, s.currency)}` : ""}. Any changed line is flagged.
+            </p>
+          </div>
+        </section>
+        <div className="page">
         {loadError && (
           <div className="state-msg state-msg--error">
             <p className="state-msg__line">{loadError}</p>
+            <Link className="btn btn--secondary" href={`/v/${id}`}>Back to the verification</Link>
           </div>
         )}
         {s && (
@@ -83,15 +91,15 @@ export default function ComparePage({ params }: { params: Promise<{ id: string }
                   read(e.dataTransfer.files[0]);
                 }}
               >
-                <p className="dropzone__title semi">{state.kind === "empty" ? "Upload the PDF you were given" : "Compare another file"}</p>
+                <p className="dropzone__title semi">{state.kind === "empty" ? "Drop the PDF you were given here" : "Compare another file"}</p>
                 <p className="muted">It&apos;s read in your browser and compared with the record line by line.</p>
-                <label className="btn btn--secondary">
+                <label className={`btn ${state.kind === "empty" ? "btn--primary" : "btn--secondary"}`}>
                   Choose a PDF{" "}
                   <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
               </div>
             )}
-            <Link className="act-quiet" href={`/v/${id}`}>Back to the verification</Link>
+            <Link className="back-link" href={`/v/${id}`}>Back to the verification</Link>
             <Attribution />
           </div>
         )}
@@ -100,6 +108,7 @@ export default function ComparePage({ params }: { params: Promise<{ id: string }
             <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Opening the record…</p>
           </div>
         )}
+        </div>
       </main>
     </>
   );

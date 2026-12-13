@@ -3,6 +3,7 @@
 // A verdict appears only when every check finished; a source outage never shows green.
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Attribution } from "@/components/Attribution";
 import { PaydayWall, type WallDay } from "@/components/PaydayWall";
 import { loadIssued, type Issued } from "@/lib/client/statement";
@@ -127,11 +128,10 @@ export default function VerifyPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <>
-      <header className="reader-bar band">
-        <Link className="wordmark" href="/">Docket</Link>
-        <span className="semi">Statement check</span>
-      </header>
-      <main id="content" className="page page--reader">
+      <SiteHeader context="Statement check" />
+      <main id="content">
+        {!issued && (
+        <div className="page">
         {missing && (
           <div className="state-msg">
             <p className="state-msg__line">No statement with this code.</p>
@@ -145,10 +145,12 @@ export default function VerifyPage({ params }: { params: Promise<{ id: string }>
             <button type="button" className="btn btn--secondary" onClick={retry}>Retry</button>
           </div>
         )}
-        {!issued && !missing && !loadError && (
+        {!missing && !loadError && (
           <div className="state-msg">
             <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Opening the statement…</p>
           </div>
+        )}
+        </div>
         )}
         {issued && <Report issued={issued} run={run} slow={slow} onRetry={retry} id={id} />}
       </main>
@@ -232,30 +234,31 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
     if (incomplete) return null;
     if (!report)
       return (
-        <p className="verdict verdict--wait" aria-live="polite">
-          <span className="verdict__line">
+        <p className="verdict-wait" aria-live="polite">
+          <span className="pulse" aria-hidden="true" />
+          <span>
             {done < total ? `Checking receipt ${Math.min(done + 1, total)} of ${total}…` : "Checking the totals and payers…"}
           </span>
         </p>
       );
     if (report.verdict === "verified")
       return (
-        <div className="verdict verdict--ok" role="status">
-          <p className="verdict__word">Verified</p>
-          <p className="verdict__line">Matches the Solana record and CoinGecko prices.</p>
+        <div className="verdict-band verdict-band--page verdict--ok" role="status">
+          <p className="verdict-band__word cond">Verified</p>
+          <p className="verdict-band__line">Every payment, price and total matches the Solana record and CoinGecko.</p>
         </div>
       );
     if (report.verdict === "notes")
       return (
-        <div className="verdict verdict--notes" role="status">
-          <p className="verdict__word">Verified with notes</p>
-          <p className="verdict__line">CoinGecko updated a price since this was issued.</p>
+        <div className="verdict-band verdict-band--page verdict--notes" role="status">
+          <p className="verdict-band__word cond">Verified with notes</p>
+          <p className="verdict-band__line">CoinGecko updated a price since this was issued, within 0.5%.</p>
         </div>
       );
     return (
-      <div className="verdict verdict--bad" role="status">
-        <p className="verdict__word">Not verified</p>
-        <p className="verdict__line">{report.reason}</p>
+      <div className="verdict-band verdict-band--page verdict--bad" role="status">
+        <p className="verdict-band__word cond">Not verified</p>
+        <p className="verdict-band__line">{report.reason}</p>
       </div>
     );
   })();
@@ -276,159 +279,195 @@ function Report({ issued, run, slow, onRetry, id }: { issued: Issued; run: Run; 
   const checkState = (c?: CheckEv) => (!c ? "wait" : c.state === "pass" ? "ok" : c.state === "error" ? "wait" : "bad");
 
   return (
-    <div className="verify">
-      {head}
-      {incomplete && (
-        <div className="state-msg state-msg--error" role="alert">
-          <p className="state-msg__line">{report?.reason ?? "Couldn't finish checking."}</p>
-          <p>{checksFinished} of {checksTotal} checks finished. No verdict until every check is done.</p>
-          <button type="button" className="btn btn--secondary" onClick={onRetry}>Retry</button>
+    <>
+      {report && !incomplete && head}
+      <section className="hero hero--app hero--verify band" aria-labelledby="page-h1">
+        <div className="hero__figure">
+          <h1 id="page-h1" className="sr-only">Income statement check</h1>
+          <p className="wl-total cond">{view ? money(view.total, lens) : money(s.totals.value, s.currency)}</p>
+          <p className="hero__cap">
+            {s.totals.count} payment{s.totals.count === 1 ? "" : "s"} · {periodLabel(s.period.from, s.period.to)}
+            {view?.partial && " · some payments have no price for their hour in this currency and are left out"}
+            {" · "}issued by the wallet owner <code className="mono" title={s.wallet}>{shortAddr(s.wallet)}</code> on {longDate(s.issuedAt)}, anchored on Solana devnet
+          </p>
         </div>
-      )}
-      {slow && !report && <p className="note note--warn">Some checks are slow. The finished ones are shown below.</p>}
+        <div className="hero__copy">
+          {!report && !incomplete && head}
+          {incomplete && (
+            <div className="state-msg state-msg--error state-msg--flush" role="alert">
+              <p className="state-msg__line">{report?.reason ?? "Couldn't finish checking."}</p>
+              <p>{checksFinished} of {checksTotal} checks finished. No verdict until every check is done.</p>
+              <button type="button" className="btn btn--secondary" onClick={onRetry}>Retry</button>
+            </div>
+          )}
+          {slow && !report && <p className="note">Some checks are slow. The finished ones are shown below.</p>}
+          <div className="lens" role="group" aria-label="See the amounts in another currency">
+            <span className="lens__label">See the amounts in</span>
+            <div className="lens__chips">
+              {CURRENCY_CODES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="chip"
+                  aria-pressed={c === lens}
+                  disabled={!lensReady || lensState === "loading"}
+                  onClick={() => chooseLens(c)}
+                >
+                  {c.toUpperCase()}
+                  {c === s.currency && <span className="chip__note"> · as issued</span>}
+                </button>
+              ))}
+            </div>
+            {!lensReady && <span className="lens__hint">{finished ? "Available for verified statements" : "Available once checked"}</span>}
+            {lensState === "loading" && <span className="lens__hint loading-line"><span className="pulse" aria-hidden="true" />Pricing each payment…</span>}
+            {lensState === "error" && (
+              <span className="lens__hint">
+                Couldn&apos;t load prices from CoinGecko.{" "}
+                {lensFailed && <button type="button" className="linkbtn" onClick={() => chooseLens(lensFailed)}>Retry</button>}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="hero__wall">
+          <PaydayWall from={s.period.from} to={s.period.to} days={days} variant="strip" live={!finished} label={finished ? "Checked payments by day" : "Payments being checked, by day"} />
+          <p className="wall-legend">Each lit day: a payment found on Solana and paid to this wallet</p>
+        </div>
+      </section>
 
+      <div className="page">
       {view && (
         <p className="lens-banner" role="status">
           Reader&apos;s view in {lens.toUpperCase()}, priced at each payment&apos;s hour from CoinGecko. The signed statement is in {s.currency.toUpperCase()}.{" "}
           <button type="button" className="linkbtn" onClick={() => chooseLens(s.currency)}>Back to {s.currency.toUpperCase()}</button>
         </p>
       )}
-      <p className="verify__total num cond footed">{view ? money(view.total, lens) : money(s.totals.value, s.currency)}</p>
-      <p className="verify__sub">
-        {s.totals.count} payment{s.totals.count === 1 ? "" : "s"} · {periodLabel(s.period.from, s.period.to)}
-        {view?.partial && " · some payments have no price for their hour in this currency and are left out"}
-      </p>
-      <div className="lens" role="group" aria-label="See the amounts in another currency">
-        <span className="lens__label">See in</span>
-        {CURRENCY_CODES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className="chip"
-            aria-pressed={c === lens}
-            disabled={!lensReady || lensState === "loading"}
-            onClick={() => chooseLens(c)}
-          >
-            {c.toUpperCase()}
-            {c === s.currency && <span className="chip__note"> · as issued</span>}
-          </button>
-        ))}
-        {!lensReady && <span className="muted">{finished ? "Available for verified statements" : "Available once checked"}</span>}
-        {lensState === "loading" && <span className="muted"><span className="pulse" aria-hidden="true" style={{ display: "inline-block", marginRight: 6 }} />Pricing each payment…</span>}
-        {lensState === "error" && (
-          <span className="inline-error">
-            Couldn&apos;t load prices from CoinGecko.{" "}
-            {lensFailed && <button type="button" className="linkbtn" onClick={() => chooseLens(lensFailed)}>Retry</button>}
-          </span>
-        )}
-      </div>
-      <p className="verify__issuer">
-        Issued by the wallet owner <code className="mono" title={s.wallet}>{shortAddr(s.wallet)}</code> on {longDate(s.issuedAt)}, anchored on Solana devnet.
-      </p>
-      <div className="wallstrip band">
-        <PaydayWall from={s.period.from} to={s.period.to} days={days} variant="strip" live={!finished} label={finished ? "Checked payments by day" : "Payments being checked, by day"} />
-        <p className="wall-legend">Each lit day: a payment found on Solana and paid to this wallet</p>
-      </div>
-
       {notes.map((n) => (
         <p key={n.n} className="note note--warn">
           Receipt #{n.n}: stated {money(n.stated!, s.currency)} · now {money(n.now!, s.currency)} ({((n.drift ?? 0) * 100).toFixed(2)}% apart, within 0.5%).
         </p>
       ))}
-
-      <ul className="checks" aria-live="polite">
-        {li(checkState(run.checks.hash), "Content matches the anchored fingerprint")}
-        {li(checkState(run.checks.signature), "Signed by this wallet")}
-        {li(
-          checkState(run.checks.anchor),
-          "Memo on Solana holds this statement's fingerprint",
-          run.checks.anchor?.detail ? (
-            <ul>
-              <li>{run.checks.anchor.detail}</li>
-            </ul>
-          ) : undefined,
-        )}
-        {s.request &&
-          li(
-            checkState(run.checks.request),
-            `Answers the request “${s.request.label}”`,
-            run.checks.request?.detail ? (
+    <div className="verify">
+      <div className="verify__detail">
+        <section className="verify__section" aria-labelledby="checks-h">
+          <h2 id="checks-h" className="section-title">
+            Checks{!incomplete && <span className="section-title__count">{finished ? "re-run just now" : "running…"}</span>}
+          </h2>
+          <ul className="checks" aria-live="polite">
+            {li(checkState(run.checks.hash), "Content matches the anchored fingerprint")}
+            {li(checkState(run.checks.signature), "Signed by this wallet")}
+            {li(
+              checkState(run.checks.anchor),
+              "Memo on Solana holds this statement's fingerprint",
+              run.checks.anchor?.detail ? (
+                <ul>
+                  <li>{run.checks.anchor.detail}</li>
+                </ul>
+              ) : undefined,
+            )}
+            {s.request &&
+              li(
+                checkState(run.checks.request),
+                `Answers the request “${s.request.label}”`,
+                run.checks.request?.detail ? (
+                  <ul>
+                    <li>{run.checks.request.detail}</li>
+                  </ul>
+                ) : undefined,
+              )}
+            {li(
+              chainBad.length || transfersBad.length ? "bad" : done === total && !errors.some((e) => e.at !== "price") ? "ok" : "wait",
+              chainBad[0] ? `Receipt #${chainBad[0].n}: ${chainBad[0].detail}` : transfersBad[0] ? `Receipt #${transfersBad[0].n}: ${transfersBad[0].detail}` : `${foundOk} of ${total} payments found, each paid to this wallet`,
               <ul>
-                <li>{run.checks.request.detail}</li>
-              </ul>
-            ) : undefined,
-          )}
-        {li(
-          chainBad.length || transfersBad.length ? "bad" : done === total && !errors.some((e) => e.at !== "price") ? "ok" : "wait",
-          chainBad[0] ? `Receipt #${chainBad[0].n}: ${chainBad[0].detail}` : transfersBad[0] ? `Receipt #${transfersBad[0].n}: ${transfersBad[0].detail}` : `${foundOk} of ${total} payments found, each paid to this wallet`,
-          <ul>
-            {[...run.receipts.values()].filter((e) => e.state === "fail" || e.state === "error").map((e) => (
-              <li key={e.n}>Receipt #{e.n}: {e.detail}</li>
-            ))}
-            <li>Each transaction re-read on Solana; each USDC and USDT receipt also matched in CoinGecko&apos;s transfers for this wallet.</li>
-          </ul>,
+                {[...run.receipts.values()].filter((e) => e.state === "fail" || e.state === "error").map((e) => (
+                  <li key={e.n}>Receipt #{e.n}: {e.detail}</li>
+                ))}
+                <li>Each transaction re-read on Solana; each USDC and USDT receipt also matched in CoinGecko&apos;s transfers for this wallet.</li>
+              </ul>,
+            )}
+            {li(
+              priceBad.length ? "bad" : done === total && !errors.length ? (notes.length ? "note" : "ok") : "wait",
+              priceBad[0] ? `Receipt #${priceBad[0].n}: ${priceBad[0].detail}` : "Values match CoinGecko's price for each hour",
+              priceBad.length ? (
+                <ul>
+                  {priceBad.map((e) => (
+                    <li key={e.n}>Receipt #{e.n}: stated {e.stated ? money(e.stated, s.currency) : "—"} · CoinGecko now {e.now ? money(e.now, s.currency) : "—"}</li>
+                  ))}
+                </ul>
+              ) : undefined,
+            )}
+            {li(checkState(run.checks.totals), "Totals re-added")}
+          </ul>
+        </section>
+
+        {s.request && finished && (report.verdict === "verified" || report.verdict === "notes") && (
+          <RequirementPanel result={requirementResult(s.period, s.receipts, s.request)} request={s.request} currency={s.currency} viewer="reader" />
         )}
-        {li(
-          priceBad.length ? "bad" : done === total && !errors.length ? (notes.length ? "note" : "ok") : "wait",
-          priceBad[0] ? `Receipt #${priceBad[0].n}: ${priceBad[0].detail}` : "Values match CoinGecko's price for each hour",
-          priceBad.length ? (
-            <ul>
-              {priceBad.map((e) => (
-                <li key={e.n}>Receipt #{e.n}: stated {e.stated ? money(e.stated, s.currency) : "—"} · CoinGecko now {e.now ? money(e.now, s.currency) : "—"}</li>
-              ))}
-            </ul>
-          ) : undefined,
-        )}
-        {li(checkState(run.checks.totals), "Totals re-added")}
-      </ul>
+      </div>
+      <div className="verify__detail">
 
-      {s.request && finished && (report.verdict === "verified" || report.verdict === "notes") && (
-        <RequirementPanel result={requirementResult(s.period, s.receipts, s.request)} request={s.request} currency={s.currency} viewer="reader" />
-      )}
+        <section className="verify__section" aria-labelledby="receipts-h">
+          <h2 id="receipts-h" className="section-title">
+            Receipts <span className="section-title__count">{total}</span>
+          </h2>
+          <ol className="receipt-list" aria-label="Receipts">
+            {s.receipts.map((r) => {
+              const ev = run.receipts.get(r.n);
+              const p = s.payers.find((x) => x.address === r.from);
+              const flag = run.lines && run.lines !== "error" ? run.lines.flagged.find((f) => f.n === r.n) : undefined;
+              return (
+                <li key={r.n} className={ev?.state === "fail" ? "is-bad" : undefined}>
+                  <span className="num">#{r.n}</span>
+                  <span>
+                    {dateTime(r.blockTime)} · {payment(r.amount, r.asset)}
+                    <br />
+                    <span className="muted">{p ? payerName(p) : shortAddr(r.from)}</span>{" "}
+                    <a href={explorerTx(r.txHash, "mainnet")} target="_blank" rel="noreferrer">Solana explorer</a>
+                    {flag && <span className="flag-reason">{flagReason(flag, true)}</span>}
+                  </span>
+                  <span className="num">{shownValue(r.n, r.value)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
 
-      <ol className="receipt-list" aria-label="Receipts">
-        {s.receipts.map((r) => {
-          const ev = run.receipts.get(r.n);
-          const p = s.payers.find((x) => x.address === r.from);
-          const flag = run.lines && run.lines !== "error" ? run.lines.flagged.find((f) => f.n === r.n) : undefined;
-          return (
-            <li key={r.n} className={ev?.state === "fail" ? "is-bad" : undefined}>
-              <span className="num">#{r.n}</span>
-              <span>
-                {dateTime(r.blockTime)} · {payment(r.amount, r.asset)}
-                <br />
-                <span className="muted">{p ? payerName(p) : shortAddr(r.from)}</span>{" "}
-                <a href={explorerTx(r.txHash, "mainnet")} target="_blank" rel="noreferrer">Solana explorer</a>
-                {flag && <span className="flag-reason">{flagReason(flag, true)}</span>}
-              </span>
-              <span className="num">{shownValue(r.n, r.value)}</span>
-            </li>
-          );
-        })}
-      </ol>
+        <section className="verify__section" aria-labelledby="analysis-h">
+          <h2 id="analysis-h" className="section-title">Payers and spam</h2>
+          <SpamAnalysis lines={run.lines} statement={s} />
 
-      <SpamAnalysis lines={run.lines} statement={s} />
+          {s.payers.map((p) => {
+            const now = run.payers.get(p.address);
+            const facts = now && now !== "error" ? { ...p, distinctRecipients: now.distinctRecipients, recipientsCapped: now.recipientsCapped, fundedByWallet: now.fundedByWallet } : p;
+            return (
+              <div key={p.address} className="payer payer--compact">
+                <p className={facts.fundedByWallet ? "is-bad" : undefined}>{payerSentence(facts, true)}</p>
+                <p className="label-analysis">
+                  Docket&apos;s analysis · {now === "error" ? "as stated at issue (couldn't re-check now)" : now ? "re-checked now" : "re-checking…"}
+                </p>
+              </div>
+            );
+          })}
 
-      {s.payers.map((p) => {
-        const now = run.payers.get(p.address);
-        const facts = now && now !== "error" ? { ...p, distinctRecipients: now.distinctRecipients, recipientsCapped: now.recipientsCapped, fundedByWallet: now.fundedByWallet } : p;
-        return (
-          <div key={p.address} className="payer payer--compact">
-            <p className={facts.fundedByWallet ? "is-bad" : undefined}>{payerSentence(facts, true)}</p>
-            <p className="label-analysis">
-              Docket&apos;s analysis · {now === "error" ? "as stated at issue (couldn't re-check now)" : now ? "re-checked now" : "re-checking…"}
-            </p>
+        </section>
+
+      </div>
+      <div className="verify__close">
+        <section className="compare-cta" aria-labelledby="compare-h">
+          <div>
+            <h2 id="compare-h" className="compare-cta__title">Were you given a PDF?</h2>
+            <p className="muted">Compare it with this record line by line. It&apos;s read in your browser.</p>
           </div>
-        );
-      })}
-
-      <Link className="btn btn--secondary btn--block" href={`/v/${id}/compare`}>Compare your copy</Link>
-      <p className="fingerprint">
-        Fingerprint {id.slice(0, 8)}…{id.slice(-8)} ·{" "}
-        <a href={explorerTx(issued.anchor.memoTx, "devnet")} target="_blank" rel="noreferrer">memo on Solana devnet</a>
-      </p>
-      <Attribution />
+          <Link className="btn btn--secondary" href={`/v/${id}/compare`}>Compare your copy</Link>
+        </section>
+        <p className="fingerprint">
+          Fingerprint {id.slice(0, 8)}…{id.slice(-8)} ·{" "}
+          <a href={explorerTx(issued.anchor.memoTx, "devnet")} target="_blank" rel="noreferrer">memo on Solana devnet</a>
+        </p>
+        <Attribution />
+      </div>
     </div>
+      </div>
+    </>
   );
 }
 

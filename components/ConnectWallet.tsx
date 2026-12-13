@@ -76,7 +76,7 @@ export function ConnectWallet({ onConnected, className = "btn btn--sun" }: { onC
   };
 
   return (
-    <div className="state-msg" style={{ padding: 0 }} aria-live="polite">
+    <div className="state-msg state-msg--flush" aria-live="polite">
       {(phase === "idle" || phase === "cancelled" || phase === "failed" || phase === "none") && (
         <button type="button" className={className} onClick={start}>Connect wallet</button>
       )}
@@ -93,7 +93,7 @@ export function ConnectWallet({ onConnected, className = "btn btn--sun" }: { onC
         <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Connecting to your wallet…</p>
       )}
       {phase === "slow" && (
-        <div className="state-msg state-msg--error" style={{ padding: 0 }}>
+        <div className="state-msg state-msg--error state-msg--flush">
           <p className="state-msg__line">Wallet didn&apos;t respond</p>
           <button type="button" className="btn btn--secondary" onClick={retry}>Try again</button>
         </div>

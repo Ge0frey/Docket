@@ -55,58 +55,81 @@ export default function IssuedPage({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <AppBar step="issued" />
-      <main id="content" className="page">
-        {error && (
-          <div className="state-msg state-msg--error">
-            <p className="state-msg__line">{error}</p>
-            <Link className="btn btn--secondary" href="/">Back to Docket</Link>
-          </div>
-        )}
-        {!issued && !error && (
-          <div className="state-msg">
-            <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Loading your statement…</p>
-          </div>
-        )}
+      <main id="content">
         {issued && (
-          <div className="issued">
-            <div className="issued__main">
-              <h1 className="issued__title semi">Statement issued</h1>
-              <p className="issued__total num cond footed">{money(issued.statement.totals.value, issued.statement.currency)}</p>
-              <p className="muted">
-                {issued.statement.totals.count} receipt{issued.statement.totals.count === 1 ? "" : "s"} · {periodLabel(issued.statement.period.from, issued.statement.period.to)}
+          <section className="hero hero--app band" aria-labelledby="page-h1">
+            <div className="hero__figure">
+              <p className="wl-total cond">{money(issued.statement.totals.value, issued.statement.currency)}</p>
+              <p className="hero__cap">
+                {issued.statement.totals.count} receipt{issued.statement.totals.count === 1 ? "" : "s"} · {periodLabel(issued.statement.period.from, issued.statement.period.to)} · signed by your wallet and anchored in a memo on Solana devnet
+              </p>
+            </div>
+            <div className="hero__copy">
+              <h1 id="page-h1" className="hero__title semi">Statement issued</h1>
+              <p className="hero__lead">
+                Send the link or the PDF. Whoever opens it can check every payment against the Solana record.
               </p>
               {issued.statement.request && (
-                <p className="note">
+                <p className="note note--band">
                   Answers the request &ldquo;{issued.statement.request.label}&rdquo;. Its page now shows it as answered, so the reader can check it.
                 </p>
               )}
-              <p className="linkline">
-                <code className="mono">/v/{id.slice(0, 16)}</code>{" "}
-                <button type="button" className="btn btn--secondary btn--small" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
-              </p>
-              <p>
-                <Link className="act-quiet" href={`/v/${id}`}>Open the verify page</Link> ·{" "}
-                <a className="act-quiet" href={explorerTx(issued.anchor.memoTx, "devnet")} target="_blank" rel="noreferrer">Memo transaction on devnet</a>
-              </p>
+              <div className="hero__actions">
+                <button type="button" className="btn btn--sun" onClick={build} disabled={pdf.kind === "building"}>
+                  {pdf.kind === "failed" ? "Try again" : "Download PDF"}
+                </button>
+                <Link className="btn btn--secondary" href={`/v/${id}`}>Open the verify page</Link>
+              </div>
               <div aria-live="polite">
-                {pdf.kind === "building" && <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Building your PDF…</p>}
-                {pdf.kind === "saved" && <p className="state-msg__line"><span className="dot" aria-hidden="true" />Saved <code className="mono">{pdf.name}</code></p>}
+                {pdf.kind === "building" && <p className="state-msg__line state-msg__line--sm"><span className="pulse" aria-hidden="true" />Building your PDF…</p>}
+                {pdf.kind === "saved" && <p className="state-msg__line state-msg__line--sm"><span className="dot dot--band" aria-hidden="true" />Saved <code className="mono">{pdf.name}</code></p>}
                 {pdf.kind === "failed" && (
-                  <div className="state-msg state-msg--error" style={{ padding: 0 }}>
+                  <div className="state-msg state-msg--error state-msg--flush">
                     <p className="state-msg__line">The PDF couldn&apos;t be built.</p>
                     <p>The link and QR still work.</p>
                   </div>
                 )}
               </div>
-              <button type="button" className="btn btn--primary" onClick={build} disabled={pdf.kind === "building"}>
-                {pdf.kind === "failed" ? "Try again" : "Download PDF"}
-              </button>
             </div>
-            {url && <QrCode url={url} caption="Scan to check this statement against the Solana record" />}
-            <p className="fingerprint">Fingerprint {id} · in a memo on Solana devnet</p>
-            <Attribution />
-          </div>
+          </section>
         )}
+        <div className="page">
+          {error && (
+            <div className="state-msg state-msg--error">
+              <p className="state-msg__line">{error}</p>
+              <Link className="btn btn--secondary" href="/">Back to Docket</Link>
+            </div>
+          )}
+          {!issued && !error && (
+            <div className="state-msg">
+              <p className="state-msg__line"><span className="pulse" aria-hidden="true" />Loading your statement…</p>
+            </div>
+          )}
+          {issued && (
+            <div className="issued">
+              <section className="share" aria-labelledby="share-h">
+                <h2 id="share-h" className="section-title">The link</h2>
+                <p className="muted">Anyone with it can open the check page. Scanning the QR code does the same.</p>
+                <div className="copyfield">
+                  <code className="copyfield__value" title={url}>{url ? url.replace(/^https?:\/\//, "") : `/v/${id.slice(0, 16)}`}</code>
+                  <button type="button" className="btn btn--secondary btn--small" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+                </div>
+              </section>
+              {url && (
+                <div className="issued__qr">
+                  <QrCode url={url} caption="Scan to check this statement against the Solana record" />
+                </div>
+              )}
+              <div className="issued__foot">
+                <p className="fingerprint">
+                  Fingerprint {id} ·{" "}
+                  <a href={explorerTx(issued.anchor.memoTx, "devnet")} target="_blank" rel="noreferrer">in a memo on Solana devnet</a>
+                </p>
+                <Attribution />
+              </div>
+            </div>
+          )}
+        </div>
       </main>
     </>
   );
