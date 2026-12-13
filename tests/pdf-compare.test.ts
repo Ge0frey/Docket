@@ -84,4 +84,25 @@ describe("statement PDF and compare (F7, F9)", () => {
     const r = compareCopy(lines, s, "f".repeat(64));
     expect(r).toMatchObject({ kind: "compared", otherStatement: true, matches: false });
   });
+
+  it("prints the request's result on one line, and an untouched copy still matches (F16)", async () => {
+    const { s: base } = await sample();
+    const s = buildStatement({
+      wallet: base.wallet,
+      period: { from: "2026-10-14", to: "2026-12-12" },
+      currency: base.currency,
+      issuedAt: base.issuedAt,
+      lines: base.receipts,
+      payers: base.payers,
+      request: { id: "8xY3kq2vB7nR4mT9pL1wZs", label: "Flat #3B Total 400,000.00", minMonthly: "400000.00", windowDays: 60 },
+    });
+    const hash = await statementHash(s);
+    const anchor: Anchor = { hash, signature: sig64(), memoTx: sig64(), cluster: "devnet", confirmedAt: "2026-12-12T10:00:30Z" };
+    const lines = await readLines(await buildStatementPdf(s, anchor, `https://docket.example/v/${hash}`));
+    const text = lines.join(" ");
+    expect(text).toContain('Answers the request "Flat No. 3B Total 400,000.00": at least NGN 400,000.00 a month over the last 60 days.');
+    expect(text).toContain("Average NGN 890,040.27 per 30 days: meets it (Docket's analysis).");
+    const r = compareCopy(lines, s, hash);
+    expect(r.kind === "compared" && r.matches).toBe(true);
+  });
 });

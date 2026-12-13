@@ -1,0 +1,151 @@
+{
+  "version": "docket/1",
+  "wallet": "BvrL8Q7hNYC7XXbBfsoL8kkdQrwbeeYCqHerry52zSYF",
+  "period": {
+    "from": "2026-01-01",
+    "to": "2026-12-13"
+  },
+  "currency": "usd",
+  "rateSource": "CoinGecko market chart, hourly",
+  "issuedAt": "2026-12-13T02:14:20Z",
+  "receipts": [
+    {
+      "txHash": "4Norf3syicq6AXLvJ5yv3CaTx9442WXp1G3ZC3N1433TfCAiVm7PcGDfpA1DQGB4phv8aZabB8gdCww25EJsv4QT",
+      "asset": "SOL",
+      "amount": "0.976452100",
+      "from": "C4o5eZ43jgrCAKC6JAGriBMBfy5G8hHF2DrXe63F61Wm",
+      "blockTime": "2026-03-22T20:25:28Z",
+      "priceAt": "2026-03-22T20:00:00Z",
+      "price": "87.25115079",
+      "value": "85.20",
+      "n": 1
+    },
+    {
+      "txHash": "4s67Qo4KGitCS3iZUrDh2PQVYYqvyDHrrVrtAEjjmnCV6g73KRPuxpeRyMyGtJ1Y3hkJqHSVe9ZLeJ4HVssV1DuN",
+      "asset": "SOL",
+      "amount": "0.002535076",
+      "from": "FncazAs6omJJjtLVzquzT9KoyXn6tFixr9kGjr42ktLj",
+      "blockTime": "2026-05-01T00:40:27Z",
+      "priceAt": "2026-05-01T00:00:00Z",
+      "price": "83.03995076",
+      "value": "0.21",
+      "n": 2
+    },
+    {
+      "txHash": "5EKPu7rCaAD6wPEJJHgqW4zfyJn7Mcq3qRpuzwcPjmJvwSpL6mYRWtWXNE9jckkJpmGobiA561gcvzJJ7b5kLogL",
+      "asset": "SOL",
+      "amount": "0.004539280",
+      "from": "FncazAs6omJJjtLVzquzT9KoyXn6tFixr9kGjr42ktLj",
+      "blockTime": "2026-05-01T00:41:20Z",
+      "priceAt": "2026-05-01T00:00:00Z",
+      "price": "83.03995076",
+      "value": "0.38",
+      "n": 3
+    },
+    {
+      "txHash": "4gd5QZSCGpp1QhAuMtTvjGU7gCuF5aiCT3HNvznGsRNSRTVcrumVVq6roY7iBz8xwMSrMiWHjqyF16RVeu5GcUX3",
+      "asset": "SOL",
+      "amount": "0.000010000",
+      "from": "FssjiohSBWShbiUZW5AUdY8toCRTVYWJv6pbGpXjd7LE",
+      "blockTime": "2026-05-01T00:45:11Z",
+      "priceAt": "2026-05-01T00:00:00Z",
+      "price": "83.03995076",
+      "value": "0.00",
+      "n": 4
+    },
+    {
+      "txHash": "4tznAuTiSYFG1gWU9q5kfqGHJeDvth4kcph3SVV9UpPLVMy7aSAnyPQt9pC5QopjqXir3K6qJL3Z8MNoL4gxfdTR",
+      "asset": "SOL",
+      "amount": "0.000010000",
+      "from": "EpeTmJkqtYmbrXmn7QmqwHXQLhy2Z4yQ7qfGuFksjr9k",
+      "blockTime": "2026-06-04T09:17:38Z",
+      "priceAt": "2026-06-04T09:00:00Z",
+      "price": "69.17588694",
+      "value": "0.00",
+      "n": 5
+    },
+    {
+      "txHash": "2BKoCUuWjJohy5eKVoJuo3ym1YKJSNtw1vAyMxLA6M7et9xXxhFDDVDBALgFmyoKExp229dtZrzucXxpyZpMMpji",
+      "asset": "SOL",
+      "amount": "0.000000001",
+      "from": "5Hq3dUhfQ5VyMcFqT3po8mzpcTXDY8iKjEJZbJkswuJc",
+      "blockTime": "2026-06-04T09:21:53Z",
+      "priceAt": "2026-06-04T09:00:00Z",
+      "price": "69.17588694",
+      "value": "0.00",
+      "n": 6
+    },
+    {
+      "txHash": "5BgbEkAQtR444PtAUjZekcj47mnfA4meD3jcQiPRYtUfP5MWWoaPyYGvs13xdShv1CmrboqkNzi5m36Pz7q4ZK2N",
+      "asset": "SOL",
+      "amount": "0.000010000",
+      "from": "Fs11Y9n34bYRnvbyQBko91ZyjMgMuV7PRkKWHwp1u7LE",
+      "blockTime": "2026-06-04T09:23:16Z",
+      "priceAt": "2026-06-04T09:00:00Z",
+      "price": "69.17588694",
+      "value": "0.00",
+      "n": 7
+    }
+  ],
+  "payers": [
+    {
+      "address": "5Hq3dUhfQ5VyMcFqT3po8mzpcTXDY8iKjEJZbJkswuJc",
+      "label": "",
+      "distinctRecipients": 0,
+      "recipientsCapped": false,
+      "paymentsToWallet": 1,
+      "medianDaysBetween": null,
+      "fundedByWallet": false
+    },
+    {
+      "address": "C4o5eZ43jgrCAKC6JAGriBMBfy5G8hHF2DrXe63F61Wm",
+      "label": "",
+      "distinctRecipients": 0,
+      "recipientsCapped": false,
+      "paymentsToWallet": 1,
+      "medianDaysBetween": null,
+      "fundedByWallet": false
+    },
+    {
+      "address": "EpeTmJkqtYmbrXmn7QmqwHXQLhy2Z4yQ7qfGuFksjr9k",
+      "label": "",
+      "distinctRecipients": 0,
+      "recipientsCapped": false,
+      "paymentsToWallet": 1,
+      "medianDaysBetween": null,
+      "fundedByWallet": false
+    },
+    {
+      "address": "FncazAs6omJJjtLVzquzT9KoyXn6tFixr9kGjr42ktLj",
+      "label": "",
+      "distinctRecipients": 1141,
+      "recipientsCapped": true,
+      "paymentsToWallet": 2,
+      "medianDaysBetween": 0,
+      "fundedByWallet": false
+    },
+    {
+      "address": "Fs11Y9n34bYRnvbyQBko91ZyjMgMuV7PRkKWHwp1u7LE",
+      "label": "",
+      "distinctRecipients": 0,
+      "recipientsCapped": false,
+      "paymentsToWallet": 1,
+      "medianDaysBetween": null,
+      "fundedByWallet": false
+    },
+    {
+      "address": "FssjiohSBWShbiUZW5AUdY8toCRTVYWJv6pbGpXjd7LE",
+      "label": "",
+      "distinctRecipients": 0,
+      "recipientsCapped": false,
+      "paymentsToWallet": 1,
+      "medianDaysBetween": null,
+      "fundedByWallet": false
+    }
+  ],
+  "totals": {
+    "value": "85.79",
+    "count": 7
+  },
+  "anchorCluster": "devnet"
+}

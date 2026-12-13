@@ -18,7 +18,7 @@ describe("payer wording", () => {
   });
   it("reads as one sentence for a reader", () => {
     expect(payerSentence(base, true)).toBe(
-      "Fnca…ktLj paid 1,131+ other wallets in USDC or USDT in the last 90 days and paid this wallet 2 times, less than a day apart. This wallet never sent funds to this payer.",
+      "Fnca…ktLj paid 1,131+ other wallets in USDC or USDT in the last 90 days and paid this wallet 2 times, less than a day apart. No funds sent to this payer in the last 180 days.",
     );
     expect(payerSentence({ ...base, fundedByWallet: true }, false)).toMatch(/You have sent funds to this payer\.$/);
   });

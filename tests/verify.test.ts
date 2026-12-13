@@ -42,6 +42,8 @@ function deps(s: Statement, anchor: Anchor, over: Partial<VerifyDeps> = {}): Ver
         return { priceAt: l.priceAt, price: l.price, value: l.value };
       }),
     payerFacts: async () => ({ distinctRecipients: 30, recipientsCapped: false, fundedByWallet: false }),
+    walletOutflows: async () => new Set<string>(),
+    loadRequest: async () => null,
     ...over,
   };
 }
@@ -105,5 +107,23 @@ describe("verify (F8)", () => {
     const { s, anchor } = await issued();
     const ev = await run("0".repeat(64), deps(s, anchor, { load: async () => null }));
     expect(report(ev)).toEqual({ type: "report", verdict: "not-verified", reason: "No statement with this code" });
+  });
+
+  it("reports lines that look like spam without changing the verdict (F15)", async () => {
+    const { s, hash, anchor } = await issued();
+    const payer = s.receipts[0].from;
+    const known = payer.slice(0, 4) + "9".repeat(36) + payer.slice(-4);
+    const ev = await run(hash, deps(s, anchor, { walletOutflows: async () => new Set([known]) }));
+    const lines = ev.find((e) => e.type === "lines") as Extract<VerifyEvent, { type: "lines" }>;
+    expect(lines.flagged.map((f) => f.n)).toEqual([1, 2]);
+    expect(lines.flagged[0].lookalike).toEqual({ address: known, kind: "paid" });
+    expect(report(ev).verdict).toBe("verified");
+  });
+
+  it("a failed spam check is reported, and the verdict still stands (F15)", async () => {
+    const { s, hash, anchor } = await issued();
+    const ev = await run(hash, deps(s, anchor, { walletOutflows: async () => { throw new UpstreamError("coingecko", "down"); } }));
+    expect(ev.some((e) => e.type === "lines-error")).toBe(true);
+    expect(report(ev).verdict).toBe("verified");
   });
 });
