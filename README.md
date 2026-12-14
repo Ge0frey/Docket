@@ -21,6 +21,34 @@ Docket gives the reader a document they can check without trusting the earner, a
 3. Or ask first: set a monthly minimum and a period at `/ask` and send the link. The statement that comes back is bound to that request and shows whether the verified income meets it.
 4. See the figures in another currency. Each line is re-priced at its own hour; the signed figures stay the record.
 
+## How CoinGecko API is used
+CoinGecko supplies most of what a statement says: the USDC and USDT payments that arrived (SOL comes from Solana RPC), what every payment was worth at its hour, and what each payer's own transfers show. Verification asks CoinGecko again, so the reader checks the statement against CoinGecko rather than taking the earner's word for it. All calls run on the server with `x-cg-pro-api-key` (`lib/server/coingecko.ts`).
+
+| Endpoint | What Docket gets from it | Code |
+|---|---|---|
+| `GET /onchain/networks/solana/wallets/{address}/transfers`, incoming, filtered by the USDC and USDT mints | The earner's token receipts | `lib/server/receipts.ts` |
+| The same endpoint, the payer's outgoing transfers over 90 days | How many distinct wallets the payer paid (any token, SOL included) | `lib/server/payers.ts` |
+| The same endpoint, the earner's outgoing transfers over 180 days | The "you sent funds to this payer" warning, and the known addresses the spam check compares payers with | `lib/server/payers.ts`, `lib/spam.ts` |
+| `GET /coins/{id}/market_chart/range?interval=hourly` for `usd-coin`, `tether` and `solana`, in 7 fiat currencies | Each receipt's price at its hour; the reader's currency switch | `lib/server/valuation.ts`, `app/api/value/route.ts` |
+
+- **Pricing rule:** a receipt uses the latest hourly point in the hour up to its time, or else the first point in the hour after. The statement prints that point's timestamp and price next to the value.
+- **On verification**, prices are fetched fresh, and each token receipt must appear in CoinGecko's transfers for the wallet with the same transaction, token, payer and amount. A price revised by up to 0.5% since issue gives **Verified with notes**, showing both values.
+- **Fetching:** transfers are read in 30-day windows paged by cursor; hourly prices are fetched in 90-day chunks and cached for 6 hours, while verification always fetches fresh.
+- **Attribution:** "Data by CoinGecko API" on every screen that shows data and in the PDF footer (`components/Attribution.tsx`, `lib/pdf.ts`). Payer checks, the spam check and request results are labelled "Docket's analysis".
+
+## Demo
+[Docket on YouTube](https://youtu.be/kf24QQhs_yY), with chapters: a lender asks for proof of income in pesos, the earner answers from Phantom, the lender checks it, switches currency and catches an edited PDF, then a wallet-free preview. The golden path and the request flow are written out in [docs/how-it-works.md](docs/how-it-works.md#demo-walkthrough).
+
+## Screenshots
+| A lender asks for proof of income | The answer checks out | An edited copy is caught |
+|---|---|---|
+| ![A request for at least AR$3,000 a month, answered](docs/screenshots/request.png) | ![Verified: every check passes and the income meets the request](docs/screenshots/verify-top.png) | ![An edited PDF: receipt #1 and the total flagged](docs/screenshots/compare.png) |
+
+<sub>Phone screens from production. The verify page continues with the receipts, the payer check, the spam check and the CoinGecko attribution: [full page](docs/screenshots/verify.png).</sub>
+
+![The earner's receipts screen: a year of payments on a calendar, four dust transfers set aside, a payer check for each payer](docs/screenshots/receipts.png)
+<sub>The earner's screen, previewing the demo wallet over 12 months: payments on a calendar, dust set aside with the reason, a payer check for each payer.</sub>
+
 ## Try it in two minutes, no wallet needed
 1. Open the [sample statement](https://docketstatements.vercel.app/v/b000f9e79c727b78d5e8ee5b21b4b0dd59880bb022d5ffa19b6a29f8e07b1496): AR$4,404.61 from one 2.7 USDC payment sent to the demo wallet, answering the request ["Loan application"](https://docketstatements.vercel.app/ask/Y5VhexwYeqUJYAhbdwm6YH) (at least AR$3,000 a month over the last 30 days). The checks run live and end in **Verified**, including "Answers the request"; the bars show it meets the minimum. Tap **USD** or **GBP** to re-price the line at its own hour; **Back to ARS** returns the signed figures.
 2. Download [its PDF](docs/samples/sample-statement.pdf), change any amount, and upload it under **Compare your copy**: that line is flagged with both values. [This copy](docs/samples/sample-statement-edited.pdf) already has receipt #1 raised from AR$4,404.61 to AR$14,404.61.
@@ -47,21 +75,6 @@ Everything below runs on real data. There's no mock or demo mode; the samples ar
 | Income requests: the reader sets a minimum and a period; the statement carries the request; the verify page and PDF show the result | Works: the sample answers a real request, and its page shows **Answered** | `lib/request.ts`, `lib/server/requests.ts`, `app/ask/`, `app/r/[id]/page.tsx`, `components/RequirementPanel.tsx`, `tests/request.test.ts` |
 | Currency switch on the verify page, each line re-priced at its own hour | Works | `app/v/[id]/page.tsx`, `lib/lens.ts`, `tests/lens.test.ts` |
 | Anchor | SPL Memo on Solana devnet, shown on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/4gk8C88qSadueCDW5gYZWSuL9uYJphmskFhEcRtKBSU4dviQ14o3woPM6DwUcdTDX2x3uC1BshSx741PHjFdoCHh?cluster=devnet) |
-
-## How CoinGecko API is used
-CoinGecko supplies most of what a statement says: the USDC and USDT payments that arrived (SOL comes from Solana RPC), what every payment was worth at its hour, and what each payer's own transfers show. Verification asks CoinGecko again, so the reader checks the statement against CoinGecko rather than taking the earner's word for it. All calls run on the server with `x-cg-pro-api-key` (`lib/server/coingecko.ts`).
-
-| Endpoint | What Docket gets from it | Code |
-|---|---|---|
-| `GET /onchain/networks/solana/wallets/{address}/transfers`, incoming, filtered by the USDC and USDT mints | The earner's token receipts | `lib/server/receipts.ts` |
-| The same endpoint, the payer's outgoing transfers over 90 days | How many distinct wallets the payer paid (any token, SOL included) | `lib/server/payers.ts` |
-| The same endpoint, the earner's outgoing transfers over 180 days | The "you sent funds to this payer" warning, and the known addresses the spam check compares payers with | `lib/server/payers.ts`, `lib/spam.ts` |
-| `GET /coins/{id}/market_chart/range?interval=hourly` for `usd-coin`, `tether` and `solana`, in 7 fiat currencies | Each receipt's price at its hour; the reader's currency switch | `lib/server/valuation.ts`, `app/api/value/route.ts` |
-
-- **Pricing rule:** a receipt uses the latest hourly point in the hour up to its time, or else the first point in the hour after. The statement prints that point's timestamp and price next to the value.
-- **On verification**, prices are fetched fresh, and each token receipt must appear in CoinGecko's transfers for the wallet with the same transaction, token, payer and amount. A price revised by up to 0.5% since issue gives **Verified with notes**, showing both values.
-- **Fetching:** transfers are read in 30-day windows paged by cursor; hourly prices are fetched in 90-day chunks and cached for 6 hours, while verification always fetches fresh.
-- **Attribution:** "Data by CoinGecko API" on every screen that shows data and in the PDF footer (`components/Attribution.tsx`, `lib/pdf.ts`). Payer checks, the spam check and request results are labelled "Docket's analysis".
 
 ## How Solana is used
 - **Receipts, checked on mainnet:** SOL receipts are read from the wallet's recent transactions over RPC (`lib/server/solana.ts`). Before a statement is stored, and again on every verification, each receipt's transaction is re-read on mainnet: it must have succeeded and must move that exact amount, at that exact time, from that payer to this wallet (for tokens, the token account's owner).
@@ -182,19 +195,6 @@ Built during Long Tail: Consumer Apps with CoinGecko Data (Superteam Earn), Cons
 | Execution | Issue and verify end to end on production; edited copies caught line by line | `lib/server/verify.ts`, `lib/compare.ts`; `npm test` |
 | Solana integration | Wallet-signed statements, SPL Memo anchors, every receipt re-read on mainnet | [How Solana is used](#how-solana-is-used) |
 | Design and demo | The verdict leads, with the reason in plain words; a request shows its result as bars against the minimum | [Demo video](https://youtu.be/kf24QQhs_yY); `app/v/[id]/page.tsx`, `components/RequirementPanel.tsx` |
-
-## Demo
-[Docket on YouTube](https://youtu.be/kf24QQhs_yY), with chapters: a lender asks for proof of income in pesos, the earner answers from Phantom, the lender checks it, switches currency and catches an edited PDF, then a wallet-free preview. The golden path and the request flow are written out in [docs/how-it-works.md](docs/how-it-works.md#demo-walkthrough).
-
-## Screenshots
-| A lender asks for proof of income | The answer checks out | An edited copy is caught |
-|---|---|---|
-| ![A request for at least AR$3,000 a month, answered](docs/screenshots/request.png) | ![Verified: every check passes and the income meets the request](docs/screenshots/verify-top.png) | ![An edited PDF: receipt #1 and the total flagged](docs/screenshots/compare.png) |
-
-<sub>Phone screens from production. The verify page continues with the receipts, the payer check, the spam check and the CoinGecko attribution: [full page](docs/screenshots/verify.png).</sub>
-
-![The earner's receipts screen: a year of payments on a calendar, four dust transfers set aside, a payer check for each payer](docs/screenshots/receipts.png)
-<sub>The earner's screen, previewing the demo wallet over 12 months: payments on a calendar, dust set aside with the reason, a payer check for each payer.</sub>
 
 ## Tech stack
 Next.js 16, React 19, TypeScript · CoinGecko Pro API · `@solana/web3.js`, Wallet Standard adapter, SPL Memo · Vercel Blob · `pdf-lib`, `qrcode`, `pdfjs-dist` · `tweetnacl`, `bs58` · Vitest.
