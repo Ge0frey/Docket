@@ -1,6 +1,6 @@
 // Shared wording for payer checks, used on screen and in the PDF. The recipient count comes from
-// CoinGecko's wallet transfers, which list USDC/USDT (SPL tokens) and not native SOL, so the
-// sentences say so.
+// CoinGecko's wallet transfers with no token filter, which list native SOL as well as SPL tokens,
+// so the sentences say "(any token)".
 import type { Statement } from "./statement";
 
 export function shortAddress(a: string): string {
