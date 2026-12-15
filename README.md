@@ -9,18 +9,6 @@ Freelancers and remote workers who are paid in stablecoins still have to show a 
 
 Docket gives the reader a document they can check without trusting the earner, and the earner a way to produce it in a few minutes from the wallet they're already paid to.
 
-## What Docket does
-**The earner** connects the Solana wallet they're paid to:
-1. Docket lists the incoming USDC, USDT and SOL for a period. Dust and payers whose address imitates one the wallet knows (address poisoning) are set aside first, so a spam transfer isn't counted as income by mistake.
-2. The earner ticks the payments that are income. Each is valued in USD, EUR, GBP, NGN, ARS, PHP or INR at CoinGecko's price for its hour. A payer check beside each payer shows how many other wallets it paid in 90 days, how often it paid this one, and whether this wallet sent it funds in the last 180 days (its own money coming back).
-3. The wallet signs the statement and sends a memo transaction holding its fingerprint. The server stores it only after checking the signature, the memo and every payment on Solana. The earner gets a link, a QR code and a PDF.
-
-**The reader** needs nothing installed:
-1. Scan the QR code or open the link. Every check runs again, live: the fingerprint, the signature, the memo, each payment on Solana, each price on CoinGecko, the totals.
-2. Upload the PDF they were sent under **Compare your copy**. It's read in the browser, and a changed amount is flagged on its line.
-3. Or ask first: set a monthly minimum and a period at `/ask` and send the link. The statement that comes back is bound to that request and shows whether the verified income meets it.
-4. See the figures in another currency. Each line is re-priced at its own hour; the signed figures stay the record.
-
 ## How CoinGecko API is used
 CoinGecko supplies most of what a statement says: the USDC and USDT payments that arrived (SOL comes from Solana RPC), what every payment was worth at its hour, and what each payer's own transfers show. Verification asks CoinGecko again, so the reader checks the statement against CoinGecko rather than taking the earner's word for it. All calls run on the server with `x-cg-pro-api-key` (`lib/server/coingecko.ts`).
 
@@ -36,6 +24,12 @@ CoinGecko supplies most of what a statement says: the USDC and USDT payments tha
 - **Fetching:** transfers are read in 30-day windows paged by cursor; hourly prices are fetched in 90-day chunks and cached for 6 hours, while verification always fetches fresh.
 - **Attribution:** "Data by CoinGecko API" on every screen that shows data and in the PDF footer (`components/Attribution.tsx`, `lib/pdf.ts`). Payer checks, the spam check and request results are labelled "Docket's analysis".
 
+## How Solana is used
+- **Receipts, checked on mainnet:** SOL receipts are read from the wallet's recent transactions over RPC (`lib/server/solana.ts`). Before a statement is stored, and again on every verification, each receipt's transaction is re-read on mainnet: it must have succeeded and must move that exact amount, at that exact time, from that payer to this wallet (for tokens, the token account's owner).
+- **Authorship:** the wallet signs `Docket statement v1 / Wallet / Hash / Issued` with `signMessage` (`lib/client/issue.ts`). The server checks the ed25519 signature against the exact bytes it received (`lib/signature.ts`).
+- **Anchor:** the same wallet sends an SPL Memo transaction on devnet holding `docket:v1:{sha256}`. The server confirms the memo's text, its signer and its success before storing (`lib/server/issue.ts`), and the verify page confirms them again. A statement that answers a request carries the request inside the hashed content, so the signature and the memo cover it too.
+- **Wallets and RPC:** Wallet Standard through `@solana/wallet-adapter-react`, tested with Phantom. Helius RPC when `HELIUS_API_KEY` is set, otherwise Solana's public endpoints (`lib/server/rpc.ts`). The browser sends its memo transaction through a narrow relay (`app/api/devnet-rpc/route.ts`), so no key reaches the client.
+
 ## Demo
 [Docket on YouTube](https://youtu.be/kf24QQhs_yY), with chapters: a lender asks for proof of income in pesos, the earner answers from Phantom, the lender checks it, switches currency and catches an edited PDF, then a wallet-free preview. The golden path and the request flow are written out in [docs/how-it-works.md](docs/how-it-works.md#demo-walkthrough).
 
@@ -48,6 +42,18 @@ CoinGecko supplies most of what a statement says: the USDC and USDT payments tha
 
 ![The earner's receipts screen: a year of payments on a calendar, four dust transfers set aside, a payer check for each payer](docs/screenshots/receipts.png)
 <sub>The earner's screen, previewing the demo wallet over 12 months: payments on a calendar, dust set aside with the reason, a payer check for each payer.</sub>
+
+## What Docket does
+**The earner** connects the Solana wallet they're paid to:
+1. Docket lists the incoming USDC, USDT and SOL for a period. Dust and payers whose address imitates one the wallet knows (address poisoning) are set aside first, so a spam transfer isn't counted as income by mistake.
+2. The earner ticks the payments that are income. Each is valued in USD, EUR, GBP, NGN, ARS, PHP or INR at CoinGecko's price for its hour. A payer check beside each payer shows how many other wallets it paid in 90 days, how often it paid this one, and whether this wallet sent it funds in the last 180 days (its own money coming back).
+3. The wallet signs the statement and sends a memo transaction holding its fingerprint. The server stores it only after checking the signature, the memo and every payment on Solana. The earner gets a link, a QR code and a PDF.
+
+**The reader** needs nothing installed:
+1. Scan the QR code or open the link. Every check runs again, live: the fingerprint, the signature, the memo, each payment on Solana, each price on CoinGecko, the totals.
+2. Upload the PDF they were sent under **Compare your copy**. It's read in the browser, and a changed amount is flagged on its line.
+3. Or ask first: set a monthly minimum and a period at `/ask` and send the link. The statement that comes back is bound to that request and shows whether the verified income meets it.
+4. See the figures in another currency. Each line is re-priced at its own hour; the signed figures stay the record.
 
 ## Try it in two minutes, no wallet needed
 1. Open the [sample statement](https://docketstatements.vercel.app/v/b000f9e79c727b78d5e8ee5b21b4b0dd59880bb022d5ffa19b6a29f8e07b1496): AR$4,404.61 from one 2.7 USDC payment sent to the demo wallet, answering the request ["Loan application"](https://docketstatements.vercel.app/ask/Y5VhexwYeqUJYAhbdwm6YH) (at least AR$3,000 a month over the last 30 days). The checks run live and end in **Verified**, including "Answers the request"; the bars show it meets the minimum. Tap **USD** or **GBP** to re-price the line at its own hour; **Back to ARS** returns the signed figures.
@@ -75,12 +81,6 @@ Everything below runs on real data. There's no mock or demo mode; the samples ar
 | Income requests: the reader sets a minimum and a period; the statement carries the request; the verify page and PDF show the result | Works: the sample answers a real request, and its page shows **Answered** | `lib/request.ts`, `lib/server/requests.ts`, `app/ask/`, `app/r/[id]/page.tsx`, `components/RequirementPanel.tsx`, `tests/request.test.ts` |
 | Currency switch on the verify page, each line re-priced at its own hour | Works | `app/v/[id]/page.tsx`, `lib/lens.ts`, `tests/lens.test.ts` |
 | Anchor | SPL Memo on Solana devnet, shown on screen and in the PDF | [Sample memo on devnet](https://explorer.solana.com/tx/4gk8C88qSadueCDW5gYZWSuL9uYJphmskFhEcRtKBSU4dviQ14o3woPM6DwUcdTDX2x3uC1BshSx741PHjFdoCHh?cluster=devnet) |
-
-## How Solana is used
-- **Receipts, checked on mainnet:** SOL receipts are read from the wallet's recent transactions over RPC (`lib/server/solana.ts`). Before a statement is stored, and again on every verification, each receipt's transaction is re-read on mainnet: it must have succeeded and must move that exact amount, at that exact time, from that payer to this wallet (for tokens, the token account's owner).
-- **Authorship:** the wallet signs `Docket statement v1 / Wallet / Hash / Issued` with `signMessage` (`lib/client/issue.ts`). The server checks the ed25519 signature against the exact bytes it received (`lib/signature.ts`).
-- **Anchor:** the same wallet sends an SPL Memo transaction on devnet holding `docket:v1:{sha256}`. The server confirms the memo's text, its signer and its success before storing (`lib/server/issue.ts`), and the verify page confirms them again. A statement that answers a request carries the request inside the hashed content, so the signature and the memo cover it too.
-- **Wallets and RPC:** Wallet Standard through `@solana/wallet-adapter-react`, tested with Phantom. Helius RPC when `HELIUS_API_KEY` is set, otherwise Solana's public endpoints (`lib/server/rpc.ts`). The browser sends its memo transaction through a narrow relay (`app/api/devnet-rpc/route.ts`), so no key reaches the client.
 
 ## Architecture
 ```mermaid
